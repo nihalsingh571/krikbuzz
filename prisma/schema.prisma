@@ -1,0 +1,226 @@
+// Prisma schema for Krikbuzz Live (Supabase PostgreSQL).
+//
+// Runtime uses DATABASE_URL (Supabase transaction pooler, port 6543).
+// Migrations use DIRECT_URL (direct/session connection, port 5432).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  FAN
+  ADMIN
+}
+
+enum MatchStatus {
+  LIVE
+  PAUSED
+  INNINGS_BREAK
+  COMPLETED
+}
+
+enum PredictionBucket {
+  B_0_5  @map("0-5")
+  B_6_10 @map("6-10")
+  B_11_P @map("11+")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role     @default(FAN)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  predictions   Prediction[]
+  chatMessages  ChatMessage[]
+  subscriptions NotificationSubscription[]
+
+  @@map("users")
+}
+
+model Match {
+  id        String      @id
+  title     String
+  venue     String
+  teamA     String
+  teamACode String
+  teamB     String
+  teamBCode String
+  overs     Int         @default(20)
+  status    MatchStatus @default(LIVE)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  innings        Innings[]
+  balls          Ball[]
+  simulatorState SimulatorState?
+  predictions    Prediction[]
+  chatMessages   ChatMessage[]
+  summaries      MatchSummary[]
+
+  @@map("matches")
+}
+
+model Innings {
+  id          String   @id @default(cuid())
+  matchId     String
+  cycleId     Int
+  number      Int
+  battingTeam String
+  bowlingTeam String
+  runs        Int      @default(0)
+  wickets     Int      @default(0)
+  legalBalls  Int      @default(0)
+  target      Int?
+  completed   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, cycleId, number])
+  @@index([matchId, cycleId])
+  @@map("innings")
+}
+
+model Ball {
+  id              String   @id @default(cuid())
+  matchId         String
+  /// Monotonic per-match sequence number. Never resets across demo cycles.
+  seq             Int
+  cycleId         Int
+  innings         Int
+  over            Int
+  ballInOver      Int
+  batter          String
+  nonStriker      String
+  bowler          String
+  runsBat         Int      @default(0)
+  runsExtra       Int      @default(0)
+  extraType       String?
+  isLegal         Boolean  @default(true)
+  isWicket        Boolean  @default(false)
+  wicketKind      String?
+  dismissedBatter String?
+  totalRuns       Int
+  totalWickets    Int
+  legalBalls      Int
+  commentary      String
+  createdAt       DateTime @default(now())
+
+  match              Match               @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  wicketNotification WicketNotification?
+
+  @@unique([matchId, seq])
+  @@index([matchId, cycleId, innings, over])
+  @@index([matchId, createdAt])
+  @@map("balls")
+}
+
+model SimulatorState {
+  matchId     String   @id
+  lastSeq     Int      @default(0)
+  cycleId     Int      @default(1)
+  cycleSeed   Int
+  nextBallAt  DateTime @default(now())
+  intervalMs  Int      @default(2500)
+  status      String   @default("running")
+  engineState Json
+  updatedAt   DateTime @updatedAt
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@map("simulator_state")
+}
+
+model Prediction {
+  id        String           @id @default(cuid())
+  userId    String
+  matchId   String
+  cycleId   Int
+  innings   Int
+  over      Int
+  bucket    PredictionBucket
+  createdAt DateTime         @default(now())
+
+  user   User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  match  Match             @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  result PredictionResult?
+
+  @@unique([userId, matchId, cycleId, innings, over])
+  @@index([matchId, cycleId, innings, over])
+  @@map("predictions")
+}
+
+model PredictionResult {
+  id           String           @id @default(cuid())
+  predictionId String           @unique
+  actualRuns   Int
+  actualBucket PredictionBucket
+  points       Int
+  scoredAt     DateTime         @default(now())
+
+  prediction Prediction @relation(fields: [predictionId], references: [id], onDelete: Cascade)
+
+  @@map("prediction_results")
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  matchId   String
+  userId    String
+  text      String
+  createdAt DateTime @default(now())
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([matchId, createdAt])
+  @@index([userId, createdAt])
+  @@map("chat_messages")
+}
+
+model MatchSummary {
+  id         String   @id @default(cuid())
+  matchId    String
+  cycleId    Int
+  innings    Int
+  highlights Json
+  source     String   @default("deterministic")
+  createdAt  DateTime @default(now())
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, cycleId, innings])
+  @@map("match_summaries")
+}
+
+model NotificationSubscription {
+  id        String   @id @default(cuid())
+  userId    String?
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("notification_subscriptions")
+}
+
+model WicketNotification {
+  id     String   @id @default(cuid())
+  ballId String   @unique
+  sentAt DateTime @default(now())
+
+  ball Ball @relation(fields: [ballId], references: [id], onDelete: Cascade)
+
+  @@map("wicket_notifications")
+}

@@ -1,26 +1,68 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --kb-bg: #080b10;
+  --kb-surface: #111720;
+  --kb-surface-elevated: #161e2a;
+  --kb-border: rgba(255, 255, 255, 0.08);
+  --kb-border-strong: rgba(255, 255, 255, 0.14);
+  --kb-text: #f3f6fa;
+  --kb-text-muted: #93a1b5;
+  --kb-accent: #b7f34a;
+  --kb-accent-2: #35c9e8;
+  --kb-danger: #ff5c6c;
+  --kb-warning: #ffb648;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--kb-bg);
+  --color-surface: var(--kb-surface);
+  --color-surface-elevated: var(--kb-surface-elevated);
+  --color-foreground: var(--kb-text);
+  --color-muted: var(--kb-text-muted);
+  --color-accent: var(--kb-accent);
+  --color-accent-2: var(--kb-accent-2);
+  --color-danger: var(--kb-danger);
+  --color-warning: var(--kb-warning);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: dark;
+  background-color: var(--kb-bg);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgba(183, 243, 74, 0.06), transparent 60%),
+    radial-gradient(900px 500px at 90% 0%, rgba(53, 201, 232, 0.06), transparent 55%),
+    var(--kb-bg);
+  color: var(--kb-text);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  min-height: 100vh;
+}
+
+.kb-card {
+  background: linear-gradient(180deg, rgba(22, 30, 42, 0.72), rgba(17, 23, 32, 0.96));
+  border: 1px solid var(--kb-border);
+  border-radius: 1rem;
+  box-shadow: 0 12px 40px -24px rgba(0, 0, 0, 0.85);
+}
+
+.kb-card-hover {
+  transition: border-color 180ms ease, transform 180ms ease, background-color 180ms ease;
+}
+.kb-card-hover:hover {
+  border-color: var(--kb-border-strong);
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kb-card-hover,
+  .animate-pulse,
+  .animate-ping {
+    animation: none !important;
+    transition: none !important;
+  }
 }
