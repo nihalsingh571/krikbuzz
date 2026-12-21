@@ -1,0 +1,6 @@
+.tools
+.env*
+node_modules
+.next
+tests
+coverage
