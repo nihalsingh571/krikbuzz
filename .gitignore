@@ -23,6 +23,10 @@
 # misc
 .DS_Store
 *.pem
+*.key
+*.p12
+*.pfx
+*.secret
 
 # debug
 npm-debug.log*
@@ -30,11 +34,11 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files — never commit secrets; the template is the only exception
+# env files â€” never commit secrets; the template is the only exception
 .env*
 !.env.example
 
-# portable local toolchain (Node 22) — not part of the project
+# portable local toolchain (Node 22) â€” not part of the project
 /.tools/
 
 # vercel
@@ -43,3 +47,4 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
