@@ -4,19 +4,21 @@ Single source of truth for task ownership. One owner per critical file at a time
 
 | # | Task | Owner | Status | Files | Evidence |
 |---|---|---|---|---|---|
-| T0.1 | Repo inspection + plan | Antigravity | ✅ | IMPLEMENTATION_PLAN.md, TASKS.md | repo & remote verified empty |
+| T0.1 | Repo inspection + plan | Antigravity | ✅ | IMPLEMENTATION_PLAN.md, TASKS.md, BRIEF.md | repo & remote verified empty; BRIEF.md audited (M1–M7, G1–G2, B1–B3) |
 | T0.2 | Scaffold Next.js + Tailwind 4 + TS + git | Antigravity | ✅ | package.json, next.config.ts, src/app/* | Next 16.5.3, Node 22.24.0 portable, `npm install` 0 vulns |
 | T0.3 | `/api/health` + Vitest + lint/typecheck + CI | Antigravity | ✅ | src/app/api/health, tests/, .github/workflows/ci.yml, .env.example | `tsc=0`, `eslint=0`, `vitest` 9/9 passed, `next build=0` |
 | T0.4 | Local WS PoC (custom server + shared session handler) | Antigravity | ✅ | server.ts, src/app/ws/route.ts, src/server/realtime/*, scripts/smoke.ts | 9/9 tests (max=4ms in-process); live smoke against prod `server.ts` passed (`handshake+replay=10ms`) |
 | T0.5 | Deployed WS PoC on Vercel | Antigravity | ✅ | docs/POC_VERIFICATION.md, src/app/ws/route.ts, .vercelignore | Live prod `https://krikbuzz-seven.vercel.app`: `/api/health` `{status:"ok"}`, `wss://.../ws?matchId=demo&since=0` `hello,replay-complete` in `1321ms` (cold start) |
 | T1.1 | Dark broadcast design system & shell | Antigravity | ✅ | src/app/globals.css, layout.tsx, page.tsx, src/components/* | `#080B10`/`#111720`/`#B7F34A`/`#35C9E8`, responsive nav, Geist |
-| T1.2 | Prisma 7 schema, config, seed & DB helper | Antigravity | ✅ | prisma/schema.prisma, prisma.config.ts, prisma/seed.ts, src/server/db.ts | `prisma validate=0`, `prisma generate=0` |
-| T1.3 | JWT auth, bcrypt, RBAC & auth routes | Antigravity | ✅ | src/server/auth/*, src/lib/validation/auth.ts, src/app/api/auth/* | unit tests verifying bcrypt, JWT, strict role reject, 401/403 |
-| T2.1 | Deterministic T20 cricket engine + scorecard helpers | Antigravity | ✅ | src/server/cricket/{rng,teams,commentary,engine,scorecard}.ts | full 2-innings, free-hit, extras, run-rate, 10/3/0 scoring tests |
-| T2.2 | Durable Postgres simulator + Redis lease | — | ⬜ | waiting for Supabase/Upstash env vars | |
-| T3.x | Realtime + Redis | — | ⬜ | | |
-| T4.x | Predictions, leaderboard, chat | — | ⬜ | | |
-| T5.x | AI | — | ⬜ | | |
-| T6.x | Bonus (push, PWA, voice) | — | ⬜ | | |
-| T7.x | Polish | — | ⬜ | | |
-| T8.x | Verification + docs | — | ⬜ | | |
+| T1.2 | Prisma 7 schema, config, seed & DB helper | Antigravity | ✅ schema (⏳ live migrate) | prisma/schema.prisma, prisma.config.ts, prisma/seed.ts, src/server/db.ts | `prisma validate=0`, `prisma generate=0`; migrate/seed await `DATABASE_URL`/`DIRECT_URL` |
+| T1.3 | JWT auth, bcrypt, RBAC & auth routes | Antigravity | ✅ code+unit (⏳ DB E2E) | src/server/auth/*, src/lib/validation/auth.ts, src/app/api/auth/* | `auth.test.ts` 6/6 passed (bcrypt, JWT, strict role reject, 401/403) |
+| T2.1 | Deterministic T20 cricket engine + scorecard helpers | Antigravity | ✅ | src/server/cricket/{rng,teams,commentary,engine,scorecard}.ts | `engine.test.ts` 7/7 passed (2-innings, free-hit, extras, run-rate, 10/3/0 scoring) |
+| T2.2 | Durable simulator service + Redis lease (DB tx pending live Postgres) | Antigravity | ✅ core+tests (⏳ live Postgres tx) | src/server/cricket/simulator.ts, tests/unit/simulator-concurrency.test.ts | 3/3 passed (20 concurrent race → 1 winner, cycle loop, idle gap clamp) |
+| T3.1 | Redis Pub/Sub cross-instance bridge (G1) | Antigravity | ✅ code+tests (⏳ live Upstash) | src/server/realtime/pubsub.ts, tests/realtime/two-instance.test.ts | 2/2 passed (cross-instance fan-out + outage replay fallback) |
+| T3.2 | Browser WS reconnect client & React hook | Antigravity | ✅ | src/lib/realtime/{client,use-match-stream}.ts | monotonic `lastSeq`, jittered backoff, dedupe, offline events |
+| T3.3 | Wire Redis Pub/Sub into `runtime.ts` | Antigravity | ✅ | src/server/realtime/runtime.ts | `createEventBus(hub)` with graceful `LocalEventBus` fallback |
+| T4.x | Matches, Balls, Predictions, Leaderboard, Chat + Moderation APIs (M4, M5) | — | ⬜ | | |
+| T5.x | AI Ask the Match (grounded), commentary & Innings Summary (M6, G2) | — | ⬜ | | |
+| T6.x | Bonus features: Push (B1), Offline PWA (B2), Voice Ask (B3) | — | ⬜ | | |
+| T7.x | Full 8 UI pages, animations, accessibility, states | — | ⬜ | | |
+| T8.x | 50-client test, M7 verification, ARCHITECTURE, WALKTHROUGH, checklist | — | ⬜ | | |

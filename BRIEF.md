@@ -24,7 +24,9 @@ All public endpoints are served from **one public Vercel origin** (e.g., `https:
 
 ---
 
-## 2. Mandatory Features (M1–M6)
+## 2. Mandatory Features (M1–M7)
+
+> **Audit note:** The original prompt explicitly numbers `M1`–`M6` in §6; `M7` below explicitly tracks the mandatory deployment, testing, and security acceptance gate from §§9–10 so `M1–M7` are all traceable.
 
 ### M1. Authentication & Roles
 - Signup and login with bcrypt password hashing and HS256 JWT Bearer tokens.
@@ -75,6 +77,12 @@ All public endpoints are served from **one public Vercel origin** (e.g., `https:
 ### M6. AI Commentary & Ask the Match
 - **Ball commentary:** concise single line per delivery, using only delivery facts. Never blocks persistence or WebSocket fan-out; uses deterministic templates when AI is unavailable. Avoids one LLM call per ball.
 - **Ask the Match:** answers factual questions (top scorer, wickets fallen, current run rate, top wicket-taker, runs in last over, current partnership) using database queries and deterministic math. LLM may classify/phrase only; must not invent statistics. Clearly states when available match data does not support a question.
+
+### M7. Verification, Security & Single-Origin Deployment
+- Unit, API, auth/RBAC, WebSocket reconnect/replay, simulator concurrency, prediction scoring, chat moderation/rate-limit, AI grounding, and offline PWA tests.
+- 50-client concurrent WebSocket test against the deployed URL with measured (never fabricated) latency results (target `< 1s`).
+- Security hygiene: Zod input validation, server-side authorization, no mass assignment, no secrets in Git/browser bundles, origin checks, rate limiting.
+- Single public Vercel URL serving both frontend, REST APIs, and native `/ws`.
 
 ---
 

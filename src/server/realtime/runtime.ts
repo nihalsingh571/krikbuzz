@@ -1,16 +1,21 @@
 import type { BallEvent } from "@/lib/realtime/protocol";
 import { MatchHub } from "./hub";
+import { createEventBus, type MatchEventBus } from "./pubsub";
 import type { BallHistory, SessionDeps } from "./socket-session";
 
 /**
- * Per-instance realtime singletons (hub, history source, Redis bridge).
+ * Per-instance realtime singletons (hub, event bus, history source).
  *
- * PHASE 0 NOTE: the history source is an in-memory stub so the WebSocket
- * transport can be proven before the database exists. It is replaced by the
- * Postgres repository in Phase 2 — see TASKS.md T2.x.
+ * When REDIS_URL is configured, the event bus bridges events across Vercel
+ * function instances via Upstash Redis Pub/Sub (G1). Otherwise it falls back
+ * gracefully to the local in-process MatchHub.
+ *
+ * Note: `MemoryBallLog` remains the fallback history store until DATABASE_URL
+ * is configured and the Postgres repository is wired in.
  */
 export interface RealtimeRuntime {
   hub: MatchHub;
+  bus: MatchEventBus;
   history: BallHistory;
   sessionDeps: SessionDeps;
 }
@@ -20,13 +25,14 @@ const g = globalThis as unknown as { __krikbuzzRealtime?: RealtimeRuntime };
 export function getRealtimeRuntime(): RealtimeRuntime {
   if (!g.__krikbuzzRealtime) {
     const hub = new MatchHub();
+    const bus = createEventBus(hub);
     const history = new MemoryBallLog();
-    g.__krikbuzzRealtime = { hub, history, sessionDeps: { hub, history } };
+    g.__krikbuzzRealtime = { hub, bus, history, sessionDeps: { hub, history } };
   }
   return g.__krikbuzzRealtime;
 }
 
-/** Test/PoC history store. Not used once Postgres is wired in. */
+/** In-memory history store used before Supabase DATABASE_URL is connected. */
 export class MemoryBallLog implements BallHistory {
   private balls = new Map<string, BallEvent[]>();
 
@@ -37,6 +43,8 @@ export class MemoryBallLog implements BallHistory {
   }
 
   async ballsSince(matchId: string, since: number): Promise<BallEvent[]> {
-    return (this.balls.get(matchId) ?? []).filter((b) => b.seq > since).sort((a, b) => a.seq - b.seq);
+    return (this.balls.get(matchId) ?? [])
+      .filter((b) => b.seq > since)
+      .sort((a, b) => a.seq - b.seq);
   }
 }
