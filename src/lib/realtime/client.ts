@@ -22,9 +22,18 @@ export interface MatchStreamOptions {
   /** Override WS base URL (defaults to same-origin `ws(s)://<host>`). */
   wsBaseUrl?: string;
   maxBackoffMs?: number;
+  /**
+   * Heartbeat/stall watchdog threshold. The server sends `ping` frames every 25s;
+   * if nothing arrives within this window we recycle the socket and replay from `lastSeq`.
+   */
+  stallTimeoutMs?: number;
+  /** Optional WebSocket constructor injection for deterministic unit tests. */
+  WebSocketCtor?: typeof WebSocket;
 }
 
 const storageKey = (matchId: string) => `krikbuzz:lastSeq:${matchId}`;
+const WS_CONNECTING = 0;
+const WS_OPEN = 1;
 
 function readStoredSeq(matchId: string): number {
   if (typeof window === "undefined") return 0;
@@ -50,14 +59,16 @@ function writeStoredSeq(matchId: string, seq: number): void {
  * Browser-side native WebSocket client with:
  * - monotonic `lastSeq` cursor (survives reloads & Vercel 300s disconnects)
  * - strict duplicate rejection (`seq <= lastSeq`)
- * - jittered exponential backoff reconnect
- * - offline/online browser event awareness
+ * - safe `CONNECTING` teardown (prevents "WebSocket is closed before connection is established")
+ * - heartbeat/stall watchdog that forces reconnect + replay if a silent stall occurs
+ * - jittered exponential backoff reconnect & offline/online awareness
  */
 export class MatchStreamClient {
   private ws: WebSocket | null = null;
   private stopped = false;
   private attempt = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private watchdogTimer: ReturnType<typeof setTimeout> | null = null;
   private isReplayPhase = true;
   private state: ConnectionState = "idle";
   private lastSeq: number;
@@ -88,20 +99,62 @@ export class MatchStreamClient {
 
   stop(): void {
     this.stopped = true;
-    if (this.reconnectTimer) {
-      clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
+    this.clearTimers();
     if (typeof window !== "undefined") {
       window.removeEventListener("online", this.handleOnline);
       window.removeEventListener("offline", this.handleOffline);
     }
     if (this.ws) {
-      this.ws.onclose = null;
-      this.ws.close(1000, "client stopped");
+      const sock = this.ws;
       this.ws = null;
+      sock.onmessage = null;
+      sock.onerror = null;
+      sock.onclose = null;
+      if (sock.readyState === WS_CONNECTING) {
+        // Defer close until handshake completes to avoid browser "closed before established" error.
+        sock.onopen = () => {
+          sock.onopen = null;
+          sock.close(1000, "client stopped");
+        };
+      } else if (sock.readyState === WS_OPEN) {
+        sock.onopen = null;
+        sock.close(1000, "client stopped");
+      }
     }
     this.setState("idle");
+  }
+
+  private clearTimers(): void {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.watchdogTimer) {
+      clearTimeout(this.watchdogTimer);
+      this.watchdogTimer = null;
+    }
+  }
+
+  private armWatchdog(): void {
+    if (this.watchdogTimer) clearTimeout(this.watchdogTimer);
+    const timeoutMs = this.options.stallTimeoutMs ?? 35_000;
+    if (timeoutMs <= 0) return;
+    this.watchdogTimer = setTimeout(() => {
+      if (this.stopped) return;
+      const sock = this.ws;
+      this.ws = null;
+      if (sock) {
+        sock.onmessage = null;
+        sock.onerror = null;
+        sock.onclose = null;
+        if (sock.readyState === WS_OPEN) {
+          sock.close(4000, "heartbeat stall timeout");
+        } else if (sock.readyState === WS_CONNECTING) {
+          sock.onopen = () => sock.close(4000, "handshake stall timeout");
+        }
+      }
+      this.scheduleReconnect();
+    }, timeoutMs);
   }
 
   private setState(next: ConnectionState): void {
@@ -110,9 +163,10 @@ export class MatchStreamClient {
   }
 
   private buildUrl(): string {
+    const envUrl = process.env.NEXT_PUBLIC_WS_URL?.trim() || undefined;
     const base =
       this.options.wsBaseUrl ??
-      process.env.NEXT_PUBLIC_WS_URL ??
+      envUrl ??
       (typeof window !== "undefined"
         ? `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}`
         : "ws://localhost:3000");
@@ -121,7 +175,7 @@ export class MatchStreamClient {
 
   private connect(): void {
     if (this.stopped) return;
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
       this.setState("offline");
       return;
     }
@@ -129,15 +183,24 @@ export class MatchStreamClient {
     this.isReplayPhase = true;
     this.setState(this.attempt === 0 ? "connecting" : "reconnecting");
 
-    const ws = new WebSocket(this.buildUrl());
+    const WSImpl = this.options.WebSocketCtor ?? WebSocket;
+    const ws = new WSImpl(this.buildUrl());
     this.ws = ws;
+    this.armWatchdog();
 
     ws.onopen = () => {
+      if (this.stopped || this.ws !== ws) {
+        ws.close(1000, "client stopped");
+        return;
+      }
       this.attempt = 0;
       this.setState("replaying");
+      this.armWatchdog();
     };
 
     ws.onmessage = (event) => {
+      if (this.stopped || this.ws !== ws) return;
+      this.armWatchdog();
       let msg: ServerMessage;
       try {
         msg = JSON.parse(String(event.data)) as ServerMessage;
@@ -167,14 +230,18 @@ export class MatchStreamClient {
     };
 
     ws.onclose = () => {
-      this.ws = null;
+      if (this.ws === ws) this.ws = null;
+      if (this.watchdogTimer) {
+        clearTimeout(this.watchdogTimer);
+        this.watchdogTimer = null;
+      }
       if (this.stopped) return;
       this.scheduleReconnect();
     };
   }
 
   private scheduleReconnect(): void {
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
       this.setState("offline");
       return;
     }
@@ -191,19 +258,13 @@ export class MatchStreamClient {
 
   private handleOnline = (): void => {
     if (this.stopped || this.ws) return;
-    if (this.reconnectTimer) {
-      clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
+    this.clearTimers();
     this.attempt = 0;
     this.connect();
   };
 
   private handleOffline = (): void => {
-    if (this.reconnectTimer) {
-      clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
+    this.clearTimers();
     this.setState("offline");
   };
 }

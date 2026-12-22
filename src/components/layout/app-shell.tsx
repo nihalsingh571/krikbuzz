@@ -17,13 +17,13 @@ import {
 import { clearSession, loadSession, onAuthChange, type ClientSession } from "@/lib/auth/client";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Match Centre", short: "Home", icon: Tv },
-  { href: "/live", label: "Live", short: "Live", icon: Activity },
-  { href: "/predictions", label: "Predictions", short: "Predict", icon: Target },
-  { href: "/leaderboard", label: "Leaderboard", short: "Ranks", icon: Trophy },
-  { href: "/chat", label: "Fan Zone", short: "Chat", icon: MessageSquare },
-  { href: "/ask", label: "Ask AI", short: "Ask", icon: Sparkles },
-  { href: "/admin", label: "Admin", short: "Admin", icon: Shield },
+  { href: "/", label: "Match Centre", short: "Home", icon: Tv, adminOnly: false },
+  { href: "/live", label: "Live", short: "Live", icon: Activity, adminOnly: false },
+  { href: "/predictions", label: "Predictions", short: "Predict", icon: Target, adminOnly: false },
+  { href: "/leaderboard", label: "Leaderboard", short: "Ranks", icon: Trophy, adminOnly: false },
+  { href: "/chat", label: "Fan Zone", short: "Chat", icon: MessageSquare, adminOnly: false },
+  { href: "/ask", label: "Ask AI", short: "Ask", icon: Sparkles, adminOnly: false },
+  { href: "/admin", label: "Admin", short: "Admin", icon: Shield, adminOnly: true },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -35,6 +35,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     sync();
     return onAuthChange(sync);
   }, []);
+
+  const visibleNav = NAV_ITEMS.filter(
+    (item) => !item.adminOnly || session?.user.role === "ADMIN",
+  );
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -58,7 +62,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
 
           <nav aria-label="Primary navigation" className="hidden items-center gap-1 lg:flex">
-            {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+            {visibleNav.map(({ href, label, icon: Icon }) => {
               const active = pathname === href;
               return (
                 <Link
@@ -112,7 +116,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           aria-label="Mobile navigation"
           className="flex items-center gap-1 overflow-x-auto border-t border-white/6 px-3 py-1.5 lg:hidden"
         >
-          {NAV_ITEMS.map(({ href, short, icon: Icon }) => {
+          {visibleNav.map(({ href, short, icon: Icon }) => {
             const active = pathname === href;
             return (
               <Link

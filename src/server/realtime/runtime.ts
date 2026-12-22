@@ -15,13 +15,17 @@ import type { BallHistory, SessionDeps } from "./socket-session";
  * Per-instance realtime singletons (hub, event bus, history source, and
  * active-socket simulator ticker).
  *
- * Serverless-safe lifecycle:
+ * Serverless-safe reliability guarantees:
  * - No permanent background worker is assumed.
  * - While >= 1 WebSocket is connected to a match on this instance, we subscribe
- *   the instance's hub to the MatchEventBus (Redis Pub/Sub when REDIS_URL is set)
- *   and run a lightweight 2.5s tick loop guarded by a Redis lease + Postgres row lock.
+ *   to the MatchEventBus (Redis Pub/Sub when REDIS_URL is set) and run a 2.5s
+ *   non-overlapping tick loop guarded by a Redis lease + Postgres row lock.
+ * - Redis event recovery: if no live ball has arrived via Pub/Sub for >6s while
+ *   viewers are connected (e.g., silent Redis sub drop or another instance held
+ *   the lease), we tail Postgres (`ballsSince`) and fan out any missed balls to
+ *   local sockets so the scoreboard never freezes.
  * - When the last WebSocket for a match disconnects, both the Pub/Sub subscription
- *   and the tick timer stop immediately so idle instances consume zero resources.
+ *   and the tick timer stop immediately.
  */
 export interface RealtimeRuntime {
   instanceId: string;
@@ -34,6 +38,35 @@ export interface RealtimeRuntime {
 
 const g = globalThis as unknown as { __krikbuzzRealtime?: RealtimeRuntime };
 
+/**
+ * Pure helper exported for unit testing: tails Postgres when a match has active
+ * viewers and no ball event has arrived via Redis Pub/Sub within `staleMs`.
+ */
+export async function recoverMissedBallsIfStale(params: {
+  matchId: string;
+  history: BallHistory;
+  hub: MatchHub;
+  lastSeenSeq: number;
+  lastEventAt: number;
+  now?: number;
+  staleMs?: number;
+}): Promise<{ recovered: number; newLastSeq: number }> {
+  const now = params.now ?? Date.now();
+  const staleMs = params.staleMs ?? 6_000;
+  if (now - params.lastEventAt < staleMs) {
+    return { recovered: 0, newLastSeq: params.lastSeenSeq };
+  }
+  const missed = await params.history.ballsSince(params.matchId, params.lastSeenSeq);
+  let maxSeq = params.lastSeenSeq;
+  for (const ball of missed) {
+    if (ball.seq > maxSeq) {
+      maxSeq = ball.seq;
+      params.hub.publish(ball);
+    }
+  }
+  return { recovered: missed.length, newLastSeq: maxSeq };
+}
+
 export function getRealtimeRuntime(): RealtimeRuntime {
   if (!g.__krikbuzzRealtime) {
     const instanceId = randomUUID();
@@ -45,12 +78,26 @@ export function getRealtimeRuntime(): RealtimeRuntime {
 
     const busUnsubs = new Map<string, () => Promise<void>>();
     const tickers = new Map<string, ReturnType<typeof setInterval>>();
+    const inFlightTicks = new Set<string>();
+    const lastSeenSeq = new Map<string, number>();
+    const lastEventAt = new Map<string, number>();
+
+    const publishAndTrack = (event: Parameters<MatchHub["publish"]>[0]) => {
+      if (event.type === "ball") {
+        const prev = lastSeenSeq.get(event.matchId) ?? 0;
+        if (event.seq > prev) lastSeenSeq.set(event.matchId, event.seq);
+        lastEventAt.set(event.matchId, Date.now());
+      }
+      hub.publish(event);
+    };
 
     const onOpen = (matchId: string) => {
+      if (!lastEventAt.has(matchId)) lastEventAt.set(matchId, Date.now());
+
       // Subscribe to cross-instance bus once per active match on this instance.
       if (!busUnsubs.has(matchId) && bus.kind !== "local") {
         void bus
-          .subscribe(matchId, (event) => hub.publish(event))
+          .subscribe(matchId, publishAndTrack)
           .then((unsub) => {
             if (hub.connectionCount(matchId) > 0) busUnsubs.set(matchId, unsub);
             else void unsub();
@@ -58,23 +105,51 @@ export function getRealtimeRuntime(): RealtimeRuntime {
           .catch((err) => console.error("[runtime] bus subscribe failed", err));
       }
 
-      // Start active-socket ticker only when Postgres is configured.
+      // Start non-overlapping active-socket ticker only when Postgres is configured.
       if (store && !tickers.has(matchId)) {
-        const tick = () => {
-          if (hub.connectionCount(matchId) === 0) return;
-          void advanceMatchOnce({
-            matchId,
-            store,
-            bus,
-            holderId: instanceId,
-            onBallCommitted: (ball) => {
-              if (ball.delivery.isWicket && isPushConfigured()) {
-                return notifyWicket(ball, createPrismaWicketNotifierDeps());
+        const tick = async () => {
+          if (hub.connectionCount(matchId) === 0 || inFlightTicks.has(matchId)) return;
+          inFlightTicks.add(matchId);
+          try {
+            const outcome = await advanceMatchOnce({
+              matchId,
+              store,
+              bus,
+              holderId: instanceId,
+              onBallCommitted: (ball) => {
+                if (ball.delivery.isWicket && isPushConfigured()) {
+                  return notifyWicket(ball, createPrismaWicketNotifierDeps());
+                }
+              },
+            });
+
+            if (outcome.advanced && outcome.ball) {
+              const prev = lastSeenSeq.get(matchId) ?? 0;
+              if (outcome.ball.seq > prev) lastSeenSeq.set(matchId, outcome.ball.seq);
+              lastEventAt.set(matchId, Date.now());
+            } else {
+              // If another instance held the lease or Redis sub silently dropped,
+              // tail Postgres so local viewers never freeze.
+              const prevSeq = lastSeenSeq.get(matchId) ?? outcome.state.lastSeq;
+              const rec = await recoverMissedBallsIfStale({
+                matchId,
+                history,
+                hub,
+                lastSeenSeq: prevSeq,
+                lastEventAt: lastEventAt.get(matchId) ?? 0,
+              });
+              if (rec.recovered > 0) {
+                lastSeenSeq.set(matchId, rec.newLastSeq);
+                lastEventAt.set(matchId, Date.now());
               }
-            },
-          }).catch((err) => console.error("[runtime] simulator tick failed", err));
+            }
+          } catch (err) {
+            console.error("[runtime] simulator tick failed", err);
+          } finally {
+            inFlightTicks.delete(matchId);
+          }
         };
-        const timer = setInterval(tick, 2500);
+        const timer = setInterval(() => void tick(), 2500);
         tickers.set(matchId, timer);
       }
     };
