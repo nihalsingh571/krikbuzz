@@ -22,6 +22,8 @@ Single source of truth for task ownership. One owner per critical file at a time
 | T4.3 | Prediction window lock & `10/3/0` scoring service | Antigravity | ✅ | src/server/predictions/service.ts | over-window lock, enum mapping & scoring tested |
 | T5.1 | Grounded Ask the Match & numeric hallucination guard (M6) | Antigravity | ✅ code+unit (⏳ DB E2E after migrate) | src/server/ai/{facts,ask}.ts, src/app/api/matches/[id]/ask/route.ts | `ai-grounding.test.ts` 7/7 passed (all 8 intents, unsupported, empty, numeric guard, 400 validation) |
 | T5.2 | AI innings summary — exactly 3 highlights, cached (G2) | Antigravity | ✅ code+unit (⏳ DB E2E after migrate) | src/server/ai/innings-summary.ts, src/app/api/matches/[id]/summary/route.ts | batting/bowling/match grounded highlights + upsert cache |
-| T6.x | Bonus features: Push (B1), Offline PWA (B2), Voice Ask (B3) | — | ⬜ | | |
+| T6.1 | Wicket push notifications (B1) | Antigravity | ✅ code+unit (⏳ live VAPID) | src/server/push/*, src/lib/push/client.ts, src/app/api/push/**, src/components/notifications/* | dedupe per ball, 410 pruning, opt-in toggle, post-commit hook |
+| T6.2 | Offline PWA scorecard (B2) | Antigravity | ✅ code+unit | src/app/manifest.ts, src/app/icons/[size]/route.tsx, public/sw.js, src/lib/offline/*, src/components/live/*, src/app/live/page.tsx | manifest, icons, SW cache, stale/offline labelling never shown as live |
+| T6.3 | Voice Ask the Match + text fallback (B3) | Antigravity | ✅ code+unit | src/lib/voice/speech.ts, src/components/ask/ask-panel.tsx, src/app/ask/page.tsx | SpeechRecognition + speechSynthesis + text fallback |
 | T7.x | Full 8 UI pages, animations, accessibility, states | — | ⬜ | | |
 | T8.x | 50-client test, M7 verification, ARCHITECTURE, WALKTHROUGH, checklist | — | ⬜ | | |

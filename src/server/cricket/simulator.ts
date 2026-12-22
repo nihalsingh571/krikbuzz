@@ -75,6 +75,11 @@ export async function advanceMatchOnce(params: {
   now?: Date;
   force?: boolean;
   skipLease?: boolean;
+  /**
+   * Post-commit side effects (wicket push B1, innings summary G2). Fire-and-forget:
+   * never awaited, so they can never delay persistence or fan-out.
+   */
+  onBallCommitted?: (ball: BallEvent) => Promise<unknown> | void;
 }): Promise<AdvanceOutcome> {
   const matchId = params.matchId ?? DEMO_MATCH_ID;
   const now = params.now ?? new Date();
@@ -164,6 +169,12 @@ export async function advanceMatchOnce(params: {
   // Publish AFTER transaction commit so subscribers never observe rolled-back balls.
   if (published) {
     await params.bus.publish(published);
+    if (params.onBallCommitted) {
+      const ball = published;
+      void Promise.resolve()
+        .then(() => params.onBallCommitted!(ball))
+        .catch((err) => console.error("[simulator] post-commit hook failed", err));
+    }
   }
 
   return outcome;
