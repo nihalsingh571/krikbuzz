@@ -22,10 +22,12 @@ app.prepare().then(() => {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 });
   const upgradeHandler = app.getUpgradeHandler();
 
-  server.on("upgrade", (req, socket, head) => {
+  const rawOn = server.on.bind(server);
+
+  rawOn("upgrade", (req, socket, head) => {
     const url = req.url ?? "/";
     if (!url.startsWith("/ws")) {
-      // Let Next.js handle its own upgrades (HMR in dev).
+      // Let Next.js handle its own upgrades (e.g. HMR in dev).
       void upgradeHandler(req, socket, head);
       return;
     }
@@ -39,6 +41,15 @@ app.prepare().then(() => {
       void runMatchSession(ws, params, getRealtimeRuntime().sessionDeps);
     });
   });
+
+  // Next.js 16 lazily attaches a second `upgrade` listener onto `req.socket.server`
+  // on the first HTTP request (`node_modules/next/dist/server/next.js`).
+  // Ignoring that duplicate registration prevents Next.js from tearing down
+  // `/ws` sockets (close code 1006) after `wss.handleUpgrade` has accepted them.
+  server.on = ((event: string, listener: (...args: unknown[]) => void) => {
+    if (event === "upgrade") return server;
+    return rawOn(event, listener);
+  }) as typeof server.on;
 
   server.listen(port, () => {
     console.log(`> Krikbuzz Live on http://localhost:${port} (${dev ? "dev" : "production"}) — ws at /ws`);
