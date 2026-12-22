@@ -35,6 +35,8 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # env files â€” never commit secrets; the template is the only exception
+.env
+.env.*
 .env*
 !.env.example
 

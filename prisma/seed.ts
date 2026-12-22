@@ -1,5 +1,5 @@
-import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { getDb } from "../src/server/db";
 import { createInitialEngineState } from "../src/server/cricket/engine";
 import {
   DEMO_MATCH_ID,
@@ -14,10 +14,10 @@ import {
  *   1. Seeds the ADMIN account strictly from ADMIN_EMAIL / ADMIN_PASSWORD env vars.
  *   2. Ensures the `demo` T20 match and initial SimulatorState exist.
  *
- * Run with: npx tsx prisma/seed.ts
+ * Run with: node --env-file=.env.local node_modules/tsx/dist/cli.mjs prisma/seed.ts
  */
 async function main() {
-  const prisma = new PrismaClient();
+  const prisma = getDb();
   try {
     const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
     const adminPassword = process.env.ADMIN_PASSWORD;
