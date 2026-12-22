@@ -20,7 +20,8 @@ Single source of truth for task ownership. One owner per critical file at a time
 | T4.1 | Mandatory REST APIs (`matches`, `balls`, `predictions`, `leaderboard`, `chat`, `simulate`) | Antigravity | ✅ code+unit (⏳ DB E2E after migrate) | src/app/api/matches/**, src/lib/validation/match.ts | `phase4.test.ts` 9/9 passed (400/401/403/422/429 contracts) |
 | T4.2 | Rate limiter (5/10s → 429) & local moderation fallback (→ 422) | Antigravity | ✅ | src/server/chat/rate-limit.ts, src/server/ai/moderation.ts | sliding-window & abusive/spam filter tested |
 | T4.3 | Prediction window lock & `10/3/0` scoring service | Antigravity | ✅ | src/server/predictions/service.ts | over-window lock, enum mapping & scoring tested |
-| T5.x | AI Ask the Match (grounded), commentary & Innings Summary (M6, G2) | — | ⬜ | | |
+| T5.1 | Grounded Ask the Match & numeric hallucination guard (M6) | Antigravity | ✅ code+unit (⏳ DB E2E after migrate) | src/server/ai/{facts,ask}.ts, src/app/api/matches/[id]/ask/route.ts | `ai-grounding.test.ts` 7/7 passed (all 8 intents, unsupported, empty, numeric guard, 400 validation) |
+| T5.2 | AI innings summary — exactly 3 highlights, cached (G2) | Antigravity | ✅ code+unit (⏳ DB E2E after migrate) | src/server/ai/innings-summary.ts, src/app/api/matches/[id]/summary/route.ts | batting/bowling/match grounded highlights + upsert cache |
 | T6.x | Bonus features: Push (B1), Offline PWA (B2), Voice Ask (B3) | — | ⬜ | | |
 | T7.x | Full 8 UI pages, animations, accessibility, states | — | ⬜ | | |
 | T8.x | 50-client test, M7 verification, ARCHITECTURE, WALKTHROUGH, checklist | — | ⬜ | | |
