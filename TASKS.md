@@ -25,5 +25,5 @@ Single source of truth for task ownership. One owner per critical file at a time
 | T6.1 | Wicket push notifications (B1) | Antigravity | ✅ code+unit (⏳ live VAPID) | src/server/push/*, src/lib/push/client.ts, src/app/api/push/**, src/components/notifications/* | dedupe per ball, 410 pruning, opt-in toggle, post-commit hook |
 | T6.2 | Offline PWA scorecard (B2) | Antigravity | ✅ code+unit | src/app/manifest.ts, src/app/icons/[size]/route.tsx, public/sw.js, src/lib/offline/*, src/components/live/*, src/app/live/page.tsx | manifest, icons, SW cache, stale/offline labelling never shown as live |
 | T6.3 | Voice Ask the Match + text fallback (B3) | Antigravity | ✅ code+unit | src/lib/voice/speech.ts, src/components/ask/ask-panel.tsx, src/app/ask/page.tsx | SpeechRecognition + speechSynthesis + text fallback |
-| T7.x | Full 8 UI pages, animations, accessibility, states | — | ⬜ | | |
+| T7.1 | All 8 dark broadcast UI pages + mobile nav + Live commentary/over summaries | Antigravity | ✅ | src/app/{login,signup,predictions,leaderboard,chat,admin}/page.tsx, src/lib/auth/client.ts, app-shell.tsx, live-scorecard.tsx | all 8 pages built, accessible, responsive, zero placeholder controls |
 | T8.x | 50-client test, M7 verification, ARCHITECTURE, WALKTHROUGH, checklist | — | ⬜ | | |

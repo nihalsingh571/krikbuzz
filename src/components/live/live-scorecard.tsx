@@ -182,6 +182,84 @@ export function LiveScorecard({ matchId }: { matchId: string }) {
         <Radio className="mt-0.5 h-4 w-4 shrink-0 text-[#b7f34a]" aria-hidden="true" />
         <span aria-live={freshness === "live" ? "polite" : "off"}>{snap.lastCommentary}</span>
       </p>
+
+      {/* Ball-by-ball commentary feed & over summaries (when live stream has deliveries) */}
+      {stream.balls.length > 0 && (
+        <div className="mt-6 grid gap-5 border-t border-white/8 pt-5 lg:grid-cols-[1.4fr_1fr]">
+          <div>
+            <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-[#93a1b5]">
+              Ball-by-Ball Commentary
+            </h3>
+            <ol className="max-h-72 space-y-2 overflow-y-auto pr-1">
+              {[...stream.balls]
+                .reverse()
+                .slice(0, 18)
+                .map((b) => {
+                  const d = b.delivery;
+                  const tone = d.isWicket
+                    ? "border-[#ff5c6c]/35 bg-[#ff5c6c]/8"
+                    : d.runsBat >= 4
+                      ? "border-[#b7f34a]/30 bg-[#b7f34a]/6"
+                      : "border-white/8 bg-[#080b10]/60";
+                  return (
+                    <li key={b.seq} className={`rounded-xl border px-3 py-2 text-xs ${tone}`}>
+                      <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-[#93a1b5]">
+                        <span>
+                          Over {d.over}.{d.ballInOver} · {d.bowler} to {d.batter}
+                        </span>
+                        <span className="font-bold text-white">
+                          {d.totalRuns}/{d.totalWickets}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[#e6edf5]">{d.commentary}</p>
+                    </li>
+                  );
+                })}
+            </ol>
+          </div>
+
+          <div>
+            <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-[#93a1b5]">
+              Over Summaries
+            </h3>
+            <ul className="space-y-2">
+              {Object.values(
+                stream.balls.reduce<
+                  Record<string, { key: string; innings: number; over: number; runs: number; wickets: number }>
+                >((acc, b) => {
+                  const k = `${b.cycleId}-${b.delivery.innings}-${b.delivery.over}`;
+                  const entry = acc[k] ?? {
+                    key: k,
+                    innings: b.delivery.innings,
+                    over: b.delivery.over + 1,
+                    runs: 0,
+                    wickets: 0,
+                  };
+                  entry.runs += b.delivery.runsBat + b.delivery.runsExtra;
+                  if (b.delivery.isWicket) entry.wickets += 1;
+                  acc[k] = entry;
+                  return acc;
+                }, {}),
+              )
+                .reverse()
+                .slice(0, 8)
+                .map((o) => (
+                  <li
+                    key={o.key}
+                    className="flex items-center justify-between rounded-xl border border-white/8 bg-[#080b10]/60 px-3 py-2 text-xs"
+                  >
+                    <span className="font-mono text-[#93a1b5]">
+                      Inn {o.innings} · Over {o.over}
+                    </span>
+                    <span className="font-mono font-semibold text-white">
+                      {o.runs} runs · {o.wickets} wkt{o.wickets === 1 ? "" : "s"}
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

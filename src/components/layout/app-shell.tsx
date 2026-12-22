@@ -2,29 +2,39 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import {
   Activity,
+  LogIn,
+  LogOut,
   MessageSquare,
   Shield,
   Sparkles,
   Target,
   Trophy,
   Tv,
-  LogIn,
 } from "lucide-react";
+import { clearSession, loadSession, onAuthChange, type ClientSession } from "@/lib/auth/client";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Match Centre", icon: Tv },
-  { href: "/live", label: "Live", icon: Activity },
-  { href: "/predictions", label: "Predictions", icon: Target },
-  { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
-  { href: "/chat", label: "Fan Zone", icon: MessageSquare },
-  { href: "/ask", label: "Ask AI", icon: Sparkles },
-  { href: "/admin", label: "Admin", icon: Shield },
+  { href: "/", label: "Match Centre", short: "Home", icon: Tv },
+  { href: "/live", label: "Live", short: "Live", icon: Activity },
+  { href: "/predictions", label: "Predictions", short: "Predict", icon: Target },
+  { href: "/leaderboard", label: "Leaderboard", short: "Ranks", icon: Trophy },
+  { href: "/chat", label: "Fan Zone", short: "Chat", icon: MessageSquare },
+  { href: "/ask", label: "Ask AI", short: "Ask", icon: Sparkles },
+  { href: "/admin", label: "Admin", short: "Admin", icon: Shield },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const [session, setSession] = useState<ClientSession | null>(null);
+
+  useEffect(() => {
+    const sync = () => setSession(loadSession());
+    sync();
+    return onAuthChange(sync);
+  }, []);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -67,14 +77,59 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             })}
           </nav>
 
-          <Link
-            href="/login"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:border-[#b7f34a]/40 hover:bg-[#b7f34a]/10 hover:text-[#b7f34a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b7f34a]"
-          >
-            <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-            Sign in
-          </Link>
+          {session ? (
+            <div className="flex items-center gap-2">
+              <span className="hidden text-xs text-[#93a1b5] sm:inline">
+                <strong className="text-white">{session.user.name}</strong>
+                {session.user.role === "ADMIN" && (
+                  <span className="ml-1.5 rounded bg-[#b7f34a]/15 px-1.5 py-0.5 font-mono text-[10px] text-[#b7f34a]">
+                    ADMIN
+                  </span>
+                )}
+              </span>
+              <button
+                type="button"
+                onClick={() => clearSession()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:border-[#ff5c6c]/40 hover:text-[#ff5c6c]"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                Sign out
+              </button>
+            </div>
+          ) : (
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:border-[#b7f34a]/40 hover:bg-[#b7f34a]/10 hover:text-[#b7f34a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b7f34a]"
+            >
+              <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+              Sign in
+            </Link>
+          )}
         </div>
+
+        {/* Mobile / tablet horizontal navigation strip */}
+        <nav
+          aria-label="Mobile navigation"
+          className="flex items-center gap-1 overflow-x-auto border-t border-white/6 px-3 py-1.5 lg:hidden"
+        >
+          {NAV_ITEMS.map(({ href, short, icon: Icon }) => {
+            const active = pathname === href;
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium ${
+                  active
+                    ? "bg-[#b7f34a]/15 text-[#b7f34a]"
+                    : "text-[#93a1b5] hover:text-white"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                {short}
+              </Link>
+            );
+          })}
+        </nav>
       </header>
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
