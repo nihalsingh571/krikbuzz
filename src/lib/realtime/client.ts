@@ -1,4 +1,4 @@
-import type { BallEvent, ChatEvent, ServerMessage } from "./protocol";
+import type { BallEvent, ChatEvent, CommentaryEvent, ServerMessage } from "./protocol";
 
 export type ConnectionState =
   | "idle"
@@ -12,6 +12,7 @@ export interface MatchStreamHandlers {
   onStateChange?: (state: ConnectionState) => void;
   onBall?: (ball: BallEvent, meta: { isReplay: boolean }) => void;
   onChat?: (chat: ChatEvent) => void;
+  onCommentary?: (update: CommentaryEvent) => void;
   onReplayComplete?: (info: { lastSeq: number; replayed: number }) => void;
 }
 
@@ -215,6 +216,8 @@ export class MatchStreamClient {
         this.handlers.onBall?.(msg, { isReplay: this.isReplayPhase });
       } else if (msg.type === "chat") {
         this.handlers.onChat?.(msg);
+      } else if (msg.type === "commentary") {
+        this.handlers.onCommentary?.(msg);
       } else if (msg.type === "replay-complete") {
         this.isReplayPhase = false;
         this.setState("live");

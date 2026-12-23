@@ -52,6 +52,15 @@ export function useMatchStream(matchId: string): MatchStreamState {
               : next;
           });
         },
+        onCommentary: (update) => {
+          setBalls((prev) =>
+            prev.map((b) =>
+              b.seq === update.seq
+                ? { ...b, delivery: { ...b.delivery, commentary: update.commentary } }
+                : b,
+            ),
+          );
+        },
         onReplayComplete: ({ lastSeq: replayedSeq }) => {
           if (replayedSeq > 0) setLastSeq((prev) => Math.max(prev, replayedSeq));
         },

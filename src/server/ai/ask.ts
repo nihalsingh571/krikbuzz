@@ -1,4 +1,6 @@
+import { z } from "zod";
 import type { MatchFacts } from "./facts";
+import { generateGeminiJson, isGeminiConfigured } from "./gemini";
 
 export type AskIntent =
   | "top_scorer"
@@ -9,14 +11,20 @@ export type AskIntent =
   | "last_over_runs"
   | "current_partnership"
   | "current_score"
+  | "ai_grounded"
   | "unsupported";
 
 export interface AskAnswer {
   answer: string;
   intent: AskIntent;
   grounded: true;
-  source: "deterministic" | "ai-fallback";
+  source: "deterministic" | "ai" | "ai-fallback";
 }
+
+const aiAskSchema = z.object({
+  supported: z.boolean(),
+  answer: z.string().min(4).max(360),
+});
 
 export function classifyIntent(question: string): AskIntent {
   const q = question.toLowerCase();
@@ -51,13 +59,33 @@ export function classifyIntent(question: string): AskIntent {
 /**
  * Verifies that every numeric token appearing in a candidate AI-phrased answer
  * is actually present in the database-derived fact set.
- * Prevents hallucinated statistics from ever reaching the user.
+ * Normalizes trailing decimal zeroes (e.g. `8.00` == `8`) while catching any
+ * invented statistic.
  */
 export function verifyNumericGrounding(candidate: string, allowedText: string): boolean {
   const extract = (s: string) => s.match(/\d+(?:\.\d+)?/g) ?? [];
-  const allowed = new Set(extract(allowedText));
+  const allowedRaw = new Set(extract(allowedText));
+  const allowedNormalized = new Set(extract(allowedText).map((n) => String(Number(n))));
   const used = extract(candidate);
-  return used.every((num) => allowed.has(num));
+  return used.every((num) => allowedRaw.has(num) || allowedNormalized.has(String(Number(num))));
+}
+
+/** Builds the complete string of database-derived numeric facts allowed in an AI response. */
+export function buildFactsGroundingCorpus(facts: MatchFacts): string {
+  const parts: string[] = [
+    JSON.stringify(facts),
+    facts.currentRunRate.toFixed(2),
+    facts.currentRunRate.toFixed(1),
+    String(facts.fours + facts.sixes),
+  ];
+  if (facts.requiredRunRate !== null) {
+    parts.push(facts.requiredRunRate.toFixed(2), facts.requiredRunRate.toFixed(1));
+  }
+  if (facts.target !== null) {
+    parts.push(String(Math.max(0, facts.target - facts.runs)));
+    parts.push(String(Math.max(0, 120 - facts.legalBalls)));
+  }
+  return parts.join(" ");
 }
 
 export function answerMatchQuestion(question: string, facts: MatchFacts): AskAnswer {
@@ -141,6 +169,9 @@ export function answerMatchQuestion(question: string, facts: MatchFacts): AskAns
       answer = `The score is ${facts.runs}/${facts.wickets} after ${facts.overs} overs${chase}, running at ${facts.currentRunRate.toFixed(2)} per over.`;
       break;
     }
+    default: {
+      answer = "I can't answer that from the available match data.";
+    }
   }
 
   return {
@@ -148,5 +179,87 @@ export function answerMatchQuestion(question: string, facts: MatchFacts): AskAns
     intent,
     grounded: true,
     source: "deterministic",
+  };
+}
+
+/**
+ * Gemini-powered Ask the Match (M6) with strict database grounding:
+ * - Always computes deterministic `MatchFacts` from persisted Postgres balls first.
+ * - Sends ONLY those facts to Gemini and requires JSON `{ supported, answer }`.
+ * - Runs `verifyNumericGrounding()` on the response; any invented number or
+ *   API error/timeout/quota triggers an automatic deterministic fallback.
+ */
+export async function answerMatchQuestionWithAi(
+  question: string,
+  facts: MatchFacts,
+  options?: { fetchImpl?: typeof fetch; apiKey?: string },
+): Promise<AskAnswer> {
+  const baseline = answerMatchQuestion(question, facts);
+
+  // Never waste an LLM call when no balls exist or Gemini is not configured.
+  if (facts.totalBallsRecorded === 0 || !isGeminiConfigured(options?.apiKey)) {
+    return baseline;
+  }
+
+  const factJson = JSON.stringify({
+    innings: facts.innings,
+    runs: facts.runs,
+    wickets: facts.wickets,
+    overs: facts.overs,
+    currentRunRate: Number(facts.currentRunRate.toFixed(2)),
+    target: facts.target,
+    requiredRunRate: facts.requiredRunRate !== null ? Number(facts.requiredRunRate.toFixed(2)) : null,
+    extras: facts.extras,
+    fours: facts.fours,
+    sixes: facts.sixes,
+    topScorer: facts.topScorer,
+    topWicketTaker: facts.topWicketTaker,
+    lastOverRuns: facts.lastOverRuns,
+    currentPartnership: facts.currentPartnership,
+    batters: facts.batters.slice(0, 6),
+    bowlers: facts.bowlers.slice(0, 6),
+  });
+
+  const ai = await generateGeminiJson(
+    {
+      systemInstruction:
+        "You are Krikbuzz Live's cricket match analyst. Answer the user's question in 1-2 concise sentences using ONLY the provided JSON match facts. NEVER invent any number, player, venue, or statistic not in the JSON. If the JSON does not contain enough information to answer the question, set supported=false and politely state that the available match data does not support an answer. Return ONLY JSON: {\"supported\": boolean, \"answer\": string}.",
+      userPrompt: `Match facts JSON:\n${factJson}\n\nUser question:\n${JSON.stringify(question)}`,
+      maxOutputTokens: 160,
+      temperature: 0.1,
+      timeoutMs: 4_500,
+      bucket: "ask",
+      maxCallsPerMinute: 30,
+      fetchImpl: options?.fetchImpl,
+      apiKey: options?.apiKey,
+    },
+    aiAskSchema,
+  );
+
+  if (!ai.ok) {
+    return { ...baseline, source: "ai-fallback" };
+  }
+
+  if (!ai.data.supported) {
+    return {
+      answer: ai.data.answer.trim(),
+      intent: "unsupported",
+      grounded: true,
+      source: "ai",
+    };
+  }
+
+  const candidate = ai.data.answer.trim();
+  const allowedCorpus = buildFactsGroundingCorpus(facts);
+  if (!verifyNumericGrounding(candidate, allowedCorpus)) {
+    // Hallucination caught: fall back to deterministic grounded answer.
+    return { ...baseline, source: "ai-fallback" };
+  }
+
+  return {
+    answer: candidate,
+    intent: baseline.intent === "unsupported" ? "ai_grounded" : baseline.intent,
+    grounded: true,
+    source: "ai",
   };
 }

@@ -12,15 +12,15 @@ Krikbuzz Live is a real-time cricket platform featuring ball-by-ball updates, in
 
 | Area | Implemented | Locally Tested | Production-Verified | Notes |
 |---|---|---|---|---|
-| `GET /api/health` | ✅ | ✅ (`health.test.ts`) | ✅ (`https://krikbuzz-seven.vercel.app`) | Returns `{ "status": "ok" }` |
+| `GET /api/health` | ✅ | ✅ (`health.test.ts`) | ✅ (`https://krikbuzz-ecru.vercel.app/`) | Returns `{ "status": "ok" }` |
 | Native `WS /ws?matchId&since` (M3) | ✅ | ✅ (`socket-session.test.ts`, `reconnect.test.ts`, 50-client local test) | ✅ PoC verified (`hello,replay-complete`) | Full DB-backed live stream awaits approved migration + redeploy |
 | Auth & RBAC (M1) | ✅ | ✅ (`auth.test.ts` 6/6) | ⏳ Pending migration + redeploy | Bcrypt, HS256 JWT, strict role reject, 401/403 |
 | T20 Engine & Durable Simulator (M2) | ✅ | ✅ (`engine.test.ts` 7/7, `simulator-concurrency.test.ts` 3/3, `over-scoring.test.ts`) | ⏳ Pending migration + seed | `SELECT ... FOR UPDATE`, `UNIQUE(matchId, seq)`, auto over scoring |
 | Predictions & Leaderboard (M4) | ✅ | ✅ (`phase4.test.ts`) | ⏳ Pending migration + redeploy | Window lock, `10/3/0` scoring, unique per cycle |
-| Fan Chat, Rate Limit & Moderation (M5) | ✅ | ✅ (`phase4.test.ts`: 401, 422, 429) | ⏳ Pending migration + redeploy | 5 msgs / 10s, local deterministic filter fallback |
-| Grounded Ask the Match (M6) | ✅ | ✅ (`ai-grounding.test.ts` 7/7) | ⏳ Pending migration + redeploy | 8 intents, unsupported refusal, numeric guard |
-| Redis Pub/Sub (G1) | ✅ | ✅ (`two-instance.test.ts`, live Upstash `PING` + Pub/Sub PASS) | ⏳ Pending Vercel env vars | Graceful local fallback on Redis outage |
-| AI Innings Summary (G2) | ✅ | ✅ (`ai-grounding.test.ts`) | ⏳ Pending migration + redeploy | Exactly 3 highlights, cached in `MatchSummary` |
+| Fan Chat, Rate Limit & Moderation (M5) | ✅ | ✅ (`phase4.test.ts`, `gemini-integration.test.ts`) | ⏳ Pending redeploy of Gemini + audit fixes | 5 msgs/10s, Gemini AI moderation + deterministic local fallback |
+| Grounded Ask & Commentary (M6) | ✅ | ✅ (`ai-grounding.test.ts`, `gemini-integration.test.ts`) | ⏳ Pending redeploy | `gemini-3.1-flash-lite` + `verifyNumericGrounding()` + deterministic fallback |
+| Redis Pub/Sub (G1) | ✅ | ✅ (`two-instance.test.ts`, live Upstash `PING` + Pub/Sub PASS) | ✅ Verified on `krikbuzz-ecru` | Graceful local fallback + Postgres tail-poll recovery |
+| AI Innings Summary (G2) | ✅ | ✅ (`ai-grounding.test.ts`, `gemini-integration.test.ts`) | ⏳ Pending redeploy | Exactly 3 grounded highlights, auto-generated at innings end, cached & shown on `/live` |
 | Wicket Push Notifications (B1) | ✅ | ✅ (`phase6-bonuses.test.ts`) | ⏳ Pending VAPID env vars | `UNIQUE(ballId)` + browser tag dedupe, 410 pruning |
 | Offline PWA Scorecard (B2) | ✅ | ✅ (`phase6-bonuses.test.ts`) | ⏳ Pending redeploy | `manifest.ts`, `sw.js`, stale/offline banner |
 | Voice Ask the Match (B3) | ✅ | ✅ (`phase6-bonuses.test.ts`) | ⏳ Pending redeploy | `SpeechRecognition`, `speechSynthesis`, text fallback |

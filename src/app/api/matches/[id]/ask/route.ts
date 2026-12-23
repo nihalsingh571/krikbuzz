@@ -1,5 +1,5 @@
 import { askMatchSchema, matchIdSchema } from "@/lib/validation/match";
-import { answerMatchQuestion } from "@/server/ai/ask";
+import { answerMatchQuestionWithAi } from "@/server/ai/ask";
 import { computeInningsFacts } from "@/server/ai/facts";
 import type { EngineState } from "@/server/cricket/engine";
 import { getDb } from "@/server/db";
@@ -45,7 +45,7 @@ export async function POST(
       target: engine.target,
       totalOvers: 20,
     });
-    const result = answerMatchQuestion(question, facts);
+    const result = await answerMatchQuestionWithAi(question, facts);
 
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {

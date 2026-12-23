@@ -2,7 +2,7 @@
 
 A real-time cricket platform featuring ball-by-ball updates over native WebSockets, sequence-based reconnection replay, interactive over predictions, live leaderboards, moderated fan chat, database-grounded AI match analysis, offline PWA scorecards, wicket push notifications, and voice-enabled match interaction.
 
-> **Live PoC URL:** `https://krikbuzz-seven.vercel.app` (Phase 0 native `/ws` & `/api/health` verified; full redeploy awaits approved DB migration)
+> **Production URL:** `https://krikbuzz-ecru.vercel.app/` (deployed on Vercel; Gemini AI & Phase 8 fixes verified locally and awaiting production deployment)
 > **Docs:** [BRIEF.md](./BRIEF.md) · [ARCHITECTURE.md](./ARCHITECTURE.md) · [WALKTHROUGH.md](./WALKTHROUGH.md) · [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) · [TASKS.md](./TASKS.md) · [SUBMISSION_CHECKLIST.md](./SUBMISSION_CHECKLIST.md)
 
 ---
@@ -29,7 +29,7 @@ A real-time cricket platform featuring ball-by-ball updates over native WebSocke
 - **Realtime:** Native WebSocket protocol (`@vercel/functions` `upgradeWebSocket` on Vercel, `ws` locally via `server.ts`) — **no Socket.IO**
 - **Backend:** Next.js Route Handlers, Zod validation, HS256 JWT (`jose`), `bcryptjs`, `web-push`
 - **Database & Cache:** Supabase PostgreSQL (Prisma 7 + `@prisma/adapter-pg` + `pg`), Upstash Redis (`ioredis` TCP/TLS `rediss://`)
-- **AI:** Deterministic database-grounded fact engine + local moderation/commentary/summary fallbacks (optional Gemini API)
+- **AI:** Google Gemini (`gemini-3.1-flash-lite` via `v1beta` REST with `x-goog-api-key`, strict timeouts, rate budgets, 429 cooldown circuit breaker, numeric hallucination guard) + deterministic fallbacks for every AI feature
 - **Testing & CI:** Vitest, TypeScript (`tsc --noEmit`), ESLint, GitHub Actions
 
 ---

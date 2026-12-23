@@ -1,10 +1,16 @@
 import { randomUUID } from "node:crypto";
 import type { BallEvent } from "@/lib/realtime/protocol";
+import { generateBallCommentaryWithAi } from "@/server/ai/commentary-ai";
+import { computeInningsFacts } from "@/server/ai/facts";
+import { isGeminiConfigured } from "@/server/ai/gemini";
+import { generateInningsSummaryWithAi } from "@/server/ai/innings-summary";
 import {
   PrismaBallHistory,
   PrismaSimulatorStore,
 } from "@/server/cricket/prisma-simulator-store";
 import { advanceMatchOnce, type SimulatorStore } from "@/server/cricket/simulator";
+import { DEMO_TEAMS } from "@/server/cricket/teams";
+import { getDb } from "@/server/db";
 import { createPrismaWicketNotifierDeps, isPushConfigured } from "@/server/push/web-push";
 import { notifyWicket } from "@/server/push/wicket";
 import { MatchHub } from "./hub";
@@ -116,9 +122,34 @@ export function getRealtimeRuntime(): RealtimeRuntime {
               store,
               bus,
               holderId: instanceId,
-              onBallCommitted: (ball) => {
+              onBallCommitted: async (ball) => {
+                // 1. Wicket Web Push (B1) — fire-and-forget
                 if (ball.delivery.isWicket && isPushConfigured()) {
-                  return notifyWicket(ball, createPrismaWicketNotifierDeps());
+                  await notifyWicket(ball, createPrismaWicketNotifierDeps()).catch((err) =>
+                    console.error("[runtime] wicket push failed", err),
+                  );
+                }
+
+                // 2. Non-blocking AI ball commentary enrichment (M6a)
+                if (isGeminiConfigured()) {
+                  const enriched = await generateBallCommentaryWithAi(ball).catch(() => null);
+                  if (enriched && enriched.source === "ai") {
+                    await getDb()
+                      .ball.update({
+                        where: { matchId_seq: { matchId: ball.matchId, seq: ball.seq } },
+                        data: { commentary: enriched.commentary },
+                      })
+                      .catch((err) => console.error("[runtime] commentary DB update failed", err));
+                    await bus
+                      .publish({
+                        type: "commentary",
+                        matchId: ball.matchId,
+                        seq: ball.seq,
+                        commentary: enriched.commentary,
+                        source: "ai",
+                      })
+                      .catch(() => {});
+                  }
                 }
               },
             });
@@ -127,6 +158,52 @@ export function getRealtimeRuntime(): RealtimeRuntime {
               const prev = lastSeenSeq.get(matchId) ?? 0;
               if (outcome.ball.seq > prev) lastSeenSeq.set(matchId, outcome.ball.seq);
               lastEventAt.set(matchId, Date.now());
+
+              // 3. Fire-and-forget G2 innings summary generation at innings completion
+              const phase = outcome.state.engineState.phase;
+              if (phase === "innings_break" || phase === "completed") {
+                const finishedInnings = outcome.ball.delivery.innings;
+                const finishedCycle = outcome.ball.cycleId;
+                const battingTeam = DEMO_TEAMS[outcome.state.engineState.battingTeamIdx].name;
+                const target = finishedInnings === 2 ? outcome.state.engineState.target : null;
+                void (async () => {
+                  const db = getDb();
+                  const existing = await db.matchSummary.findUnique({
+                    where: {
+                      matchId_cycleId_innings: {
+                        matchId,
+                        cycleId: finishedCycle,
+                        innings: finishedInnings,
+                      },
+                    },
+                  });
+                  if (existing) return;
+                  const balls = await db.ball.findMany({
+                    where: { matchId, cycleId: finishedCycle, innings: finishedInnings },
+                    orderBy: { seq: "asc" },
+                  });
+                  if (balls.length === 0) return;
+                  const facts = computeInningsFacts(balls, { target, totalOvers: 20 });
+                  const summary = await generateInningsSummaryWithAi(facts, battingTeam);
+                  await db.matchSummary.upsert({
+                    where: {
+                      matchId_cycleId_innings: {
+                        matchId,
+                        cycleId: finishedCycle,
+                        innings: finishedInnings,
+                      },
+                    },
+                    update: {},
+                    create: {
+                      matchId,
+                      cycleId: finishedCycle,
+                      innings: finishedInnings,
+                      highlights: summary.highlights,
+                      source: summary.source,
+                    },
+                  });
+                })().catch((err) => console.error("[runtime] G2 innings summary failed", err));
+              }
             } else {
               // If another instance held the lease or Redis sub silently dropped,
               // tail Postgres so local viewers never freeze.

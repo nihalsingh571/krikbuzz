@@ -1,3 +1,4 @@
+import { InningsSummaryCard } from "@/components/live/innings-summary-card";
 import { LiveScorecard } from "@/components/live/live-scorecard";
 import { WicketAlertsToggle } from "@/components/notifications/wicket-alerts-toggle";
 import { DEMO_MATCH_ID, DEMO_MATCH_TITLE, DEMO_VENUE } from "@/server/cricket/teams";
@@ -16,6 +17,7 @@ export default function LivePage() {
         <WicketAlertsToggle />
       </header>
       <LiveScorecard matchId={DEMO_MATCH_ID} />
+      <InningsSummaryCard matchId={DEMO_MATCH_ID} />
     </div>
   );
 }

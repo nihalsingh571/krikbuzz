@@ -88,11 +88,14 @@ Vercel Functions have no permanent Node.js process and Hobby caps WebSocket invo
 4. **Post-commit publish:** Events are published to Redis **only after** the Postgres transaction commits.
 5. **Idle-gap clamp:** After long inactivity, `nextBallAt` resets to `now + intervalMs` instead of generating a backfill burst.
 
-## 6. AI Grounding & Fallbacks
+## 6. AI Grounding & Fallbacks (Google Gemini `gemini-3.1-flash-lite`)
 
-- **Per-ball commentary:** Generated deterministically inside `engine.ts` (`commentary.ts`) from delivery facts — zero LLM latency on the hot path.
-- **Ask the Match (`M6`):** `facts.ts` queries persisted `Ball` rows and computes exact numbers (top scorer, wickets, CRR/RRR, bowler stats excluding leg-byes/byes, last over, partnership). `ask.ts` classifies intent and formats grounded answers, explicitly declining unsupported questions. `verifyNumericGrounding()` rejects any candidate response introducing numbers absent from the DB facts.
-- **Innings summary (`G2`):** `innings-summary.ts` generates exactly 3 grounded highlights (batting, bowling, match summary) cached in `MatchSummary`.
+All Gemini calls go through `src/server/ai/gemini.ts` strictly on the server (`x-goog-api-key` header, `AbortSignal.timeout`, per-bucket rate limits, and a 60s circuit breaker on HTTP `429` / 30s on `503`).
+
+- **Per-ball commentary (`M6a`):** Deliveries commit and fan out immediately with a deterministic commentary line (`commentary.ts`) — zero LLM latency on the hot path. Post-commit (`runtime.ts`), `generateBallCommentaryWithAi()` asynchronously generates a contextual Gemini line validated by `verifyNumericGrounding()`, persists it to Postgres, and broadcasts a `{ type: "commentary", seq, commentary, source: "ai" }` update over `/ws`.
+- **Chat moderation (`M5`):** `moderateChatMessage()` (`moderation.ts`) runs the 0 ms local regex filter first, then Gemini JSON moderation (3 s timeout) for subtle abuse/harassment/spam (`HTTP 422`), falling back cleanly to the local filter on timeout/quota/error.
+- **Ask the Match (`M6b`):** `facts.ts` computes exact stats from persisted `Ball` rows. `answerMatchQuestionWithAi()` (`ask.ts`) sends ONLY those JSON facts to Gemini and validates every numeric token in the response with `verifyNumericGrounding()`. Any invented number, timeout, or error falls back to the deterministic grounded answer (`source: "ai-fallback"`).
+- **Innings summary (`G2`):** `generateInningsSummaryWithAi()` (`innings-summary.ts`) produces exactly 3 grounded highlights (batting, bowling, match tempo) validated by Zod tuple + `verifyNumericGrounding()`, cached in `MatchSummary`, triggered automatically at innings completion, and displayed on `/live` (`InningsSummaryCard`).
 
 ## 7. Failure Scenarios & Trade-offs
 

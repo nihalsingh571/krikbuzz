@@ -1,8 +1,13 @@
+import { z } from "zod";
+import { generateGeminiJson, isGeminiConfigured } from "./gemini";
+
 /**
- * Deterministic fan-chat moderation filter (M5).
- *
- * Acts as both the zero-latency baseline check and the guaranteed fallback when
- * GEMINI_API_KEY is unset or the external AI provider fails/times out.
+ * Fan-chat moderation (M5):
+ * 1. Deterministic local filter runs first (0ms, zero-cost, catches explicit slurs/spam).
+ * 2. Gemini AI moderation checks subtle abuse, harassment, hate speech, threats,
+ *    or inappropriate content when `GEMINI_API_KEY` is configured.
+ * 3. Any Gemini failure, timeout, or quota error safely falls back to the local
+ *    filter result so chat stays available.
  * Blocked messages return HTTP 422.
  */
 export interface ModerationResult {
@@ -18,6 +23,11 @@ const BLOCKED_PATTERNS: readonly RegExp[] = [
   /(.)\1{9,}/, // extreme repeated-character spam
 ];
 
+const aiModerationSchema = z.object({
+  allowed: z.boolean(),
+  reason: z.string().max(180).optional(),
+});
+
 export function moderateTextLocal(text: string): ModerationResult {
   const normalized = text.trim();
   for (const pattern of BLOCKED_PATTERNS) {
@@ -32,12 +42,45 @@ export function moderateTextLocal(text: string): ModerationResult {
   return { allowed: true, source: "local-filter" };
 }
 
-export async function moderateChatMessage(text: string): Promise<ModerationResult> {
-  // Always run deterministic filter first — fast, zero-cost, and reliable.
+export async function moderateChatMessage(
+  text: string,
+  options?: { fetchImpl?: typeof fetch; apiKey?: string },
+): Promise<ModerationResult> {
+  // Layer 1: deterministic local filter
   const local = moderateTextLocal(text);
   if (!local.allowed) return local;
 
-  // Optional Gemini moderation hook can be layered here when GEMINI_API_KEY is set.
-  // Failing open to the local filter keeps chat available during AI outages.
-  return local;
+  // Layer 2: Gemini AI moderation (when configured)
+  if (!isGeminiConfigured(options?.apiKey)) return local;
+
+  const ai = await generateGeminiJson(
+    {
+      systemInstruction:
+        "You are a strict live sports fan-chat moderator. Allow enthusiastic cricket banter, cheering, and normal match opinions. Block abuse, harassment, hate speech, threats, profanity, slurs, phishing/scam links, or spam. Return ONLY JSON: {\"allowed\": boolean, \"reason\": string}.",
+      userPrompt: `Moderate this fan chat message:\n${JSON.stringify(text)}`,
+      maxOutputTokens: 80,
+      temperature: 0,
+      timeoutMs: 3_000,
+      bucket: "moderation",
+      maxCallsPerMinute: 30,
+      fetchImpl: options?.fetchImpl,
+      apiKey: options?.apiKey,
+    },
+    aiModerationSchema,
+  );
+
+  if (!ai.ok) {
+    // Graceful fallback to deterministic filter on timeout/quota/network/invalid JSON
+    return local;
+  }
+
+  if (!ai.data.allowed) {
+    return {
+      allowed: false,
+      source: "ai",
+      reason: ai.data.reason?.trim() || "Message blocked by AI moderation.",
+    };
+  }
+
+  return { allowed: true, source: "ai" };
 }

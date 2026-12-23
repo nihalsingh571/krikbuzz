@@ -51,8 +51,16 @@ export interface ChatEvent {
   createdAt: string;
 }
 
+export interface CommentaryEvent {
+  type: "commentary";
+  matchId: string;
+  seq: number;
+  commentary: string;
+  source: "ai" | "deterministic";
+}
+
 /** Anything that flows through Redis/hub for a match. */
-export type MatchEvent = BallEvent | ChatEvent;
+export type MatchEvent = BallEvent | ChatEvent | CommentaryEvent;
 
 /** Control frames sent by the server. */
 export type ServerControl =

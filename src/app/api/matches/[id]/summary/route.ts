@@ -1,6 +1,6 @@
 import { matchIdSchema } from "@/lib/validation/match";
 import { computeInningsFacts } from "@/server/ai/facts";
-import { buildDeterministicInningsSummary } from "@/server/ai/innings-summary";
+import { generateInningsSummaryWithAi } from "@/server/ai/innings-summary";
 import type { EngineState } from "@/server/cricket/engine";
 import { DEMO_TEAMS } from "@/server/cricket/teams";
 import { getDb } from "@/server/db";
@@ -74,7 +74,7 @@ export async function GET(
     });
     const battingTeam =
       inningsRaw === engine.innings ? DEMO_TEAMS[engine.battingTeamIdx].name : "The batting side";
-    const summary = buildDeterministicInningsSummary(facts, battingTeam);
+    const summary = await generateInningsSummaryWithAi(facts, battingTeam);
 
     const saved = await db.matchSummary.upsert({
       where: {
