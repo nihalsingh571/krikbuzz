@@ -123,6 +123,7 @@ describe("Fix 2 — MatchStreamClient CONNECTING teardown & stall watchdog", () 
 
   it("forces reconnect with since=<lastSeq> when the heartbeat stall watchdog fires", async () => {
     vi.useFakeTimers();
+    const randSpy = vi.spyOn(Math, "random").mockReturnValue(0);
     try {
       const created: FakeWebSocket[] = [];
       class FakeWebSocket {
@@ -162,11 +163,12 @@ describe("Fix 2 — MatchStreamClient CONNECTING teardown & stall watchdog", () 
       first.onmessage?.({ data: JSON.stringify({ type: "replay-complete", lastSeq: 1, replayed: 1 }) });
       expect(receivedSeqs).toEqual([1]);
 
-      // Advance past stallTimeoutMs (200ms) + reconnect backoff (<=500ms)
-      await vi.advanceTimersByTimeAsync(750);
+      // Advance past stallTimeoutMs (200ms) + deterministic backoff (100ms, jitter=0),
+      // stopping before the second socket's own 200ms handshake watchdog fires at 500ms.
+      await vi.advanceTimersByTimeAsync(350);
       expect(first.close).toHaveBeenCalledWith(4000, "heartbeat stall timeout");
-      expect(created.length).toBeGreaterThanOrEqual(2);
-      const reconnected = created.at(-1)!;
+      expect(created).toHaveLength(2);
+      const reconnected = created[1];
       expect(reconnected.url).toContain("since=1");
 
       // Reconnected socket replays missed seq=2 and duplicate seq=1
@@ -178,6 +180,7 @@ describe("Fix 2 — MatchStreamClient CONNECTING teardown & stall watchdog", () 
 
       client.stop();
     } finally {
+      randSpy.mockRestore();
       vi.useRealTimers();
     }
   });

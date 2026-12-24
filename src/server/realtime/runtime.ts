@@ -155,9 +155,9 @@ export function getRealtimeRuntime(): RealtimeRuntime {
             });
 
             if (outcome.advanced && outcome.ball) {
-              const prev = lastSeenSeq.get(matchId) ?? 0;
-              if (outcome.ball.seq > prev) lastSeenSeq.set(matchId, outcome.ball.seq);
-              lastEventAt.set(matchId, Date.now());
+              // Fan out locally immediately (socket-session deduplicates by seq if
+              // Redis Pub/Sub also echoes the same ball back to this instance).
+              publishAndTrack(outcome.ball);
 
               // 3. Fire-and-forget G2 innings summary generation at innings completion
               const phase = outcome.state.engineState.phase;
@@ -228,6 +228,9 @@ export function getRealtimeRuntime(): RealtimeRuntime {
         };
         const timer = setInterval(() => void tick(), 2500);
         tickers.set(matchId, timer);
+        // Fire an immediate check when the first viewer connects so cold-started
+        // instances do not wait 2.5s before advancing a due delivery.
+        void tick();
       }
     };
 

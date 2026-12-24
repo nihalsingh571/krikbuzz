@@ -145,13 +145,22 @@ export class RedisEventBus implements MatchEventBus {
   async tryAcquireLease(key: string, holderId: string, ttlMs: number): Promise<boolean> {
     try {
       if (this.pub.status === "wait") await this.pub.connect();
-      const res = await this.pub.set(key, holderId, "PX", ttlMs, "NX");
-      return res === "OK";
+      // Atomic acquire-or-renew: allows the same instance (`holderId`) to renew its
+      // own lease on consecutive 2.5s ticks without blocking itself, while still
+      // preventing other instances from racing during the TTL window.
+      const res = await this.pub.eval(
+        "local cur = redis.call('GET', KEYS[1]); if (not cur) or (cur == ARGV[1]) then redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2]); return 1; else return 0; end",
+        1,
+        key,
+        holderId,
+        String(ttlMs),
+      );
+      return Number(res) === 1;
     } catch (err) {
-      console.error("[redis] lease check failed", err);
-      // Returning false prevents uncoordinated storms during Redis outages;
-      // the DB row lock remains the real correctness guarantee.
-      return false;
+      console.error("[redis] lease check failed; falling back to Postgres row lock", err);
+      // Fail open to Postgres `SELECT ... FOR UPDATE` + `nextBallAt` guard so a
+      // transient Redis hiccup never halts the live simulator.
+      return true;
     }
   }
 
