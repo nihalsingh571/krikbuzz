@@ -2,7 +2,8 @@ import { pushSubscriptionSchema, pushUnsubscribeSchema } from "@/lib/validation/
 import { extractBearerToken } from "@/server/auth/guard";
 import { verifyAuthToken } from "@/server/auth/jwt";
 import { getDb } from "@/server/db";
-import { errorResponse } from "@/server/errors";
+import { AppError, errorResponse } from "@/server/errors";
+import { isPushConfigured } from "@/server/push/web-push";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,13 @@ async function optionalUserId(request: Request): Promise<string | null> {
  */
 export async function POST(request: Request) {
   try {
+    if (!isPushConfigured()) {
+      throw new AppError(
+        503,
+        "PUSH_NOT_CONFIGURED",
+        "Wicket push notifications are not configured on this server.",
+      );
+    }
     const input = pushSubscriptionSchema.parse(await request.json());
     const userId = await optionalUserId(request);
     const db = getDb();

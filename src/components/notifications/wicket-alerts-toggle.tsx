@@ -35,14 +35,24 @@ export function WicketAlertsToggle() {
       if (support !== "supported") return setState(support);
       if (Notification.permission === "denied") return setState("denied");
       try {
-        const res = await fetch("/api/push/public-key");
+        const res = await fetch("/api/push/public-key", { cache: "no-store" });
+        if (!res.ok) {
+          if (!cancelled) {
+            setState("error");
+            setMessage("Could not verify notification status. Try again.");
+          }
+          return;
+        }
         const { enabled } = (await res.json()) as { enabled: boolean };
         if (!enabled) return !cancelled && setState("disabled-server");
         const reg = await navigator.serviceWorker.getRegistration();
         const sub = await reg?.pushManager.getSubscription();
         if (!cancelled) setState(sub ? "on" : "off");
       } catch {
-        if (!cancelled) setState("off");
+        if (!cancelled) {
+          setState("error");
+          setMessage("Could not verify notification status. Try again.");
+        }
       }
     }
     void init();
@@ -61,26 +71,71 @@ export function WicketAlertsToggle() {
         setMessage("Notifications were not allowed. You can change this in your browser settings.");
         return;
       }
-      const { publicKey } = (await (await fetch("/api/push/public-key")).json()) as { publicKey: string | null };
-      if (!publicKey) throw new Error("Push is not configured on the server");
-      const reg = (await navigator.serviceWorker.getRegistration()) ?? (await navigator.serviceWorker.register("/sw.js"));
+
+      const keyRes = await fetch("/api/push/public-key", { cache: "no-store" });
+      if (!keyRes.ok) throw new Error("Could not load push configuration from the server.");
+      const { publicKey, enabled } = (await keyRes.json()) as {
+        publicKey: string | null;
+        enabled: boolean;
+      };
+      if (!enabled || !publicKey) {
+        setState("disabled-server");
+        setMessage(null);
+        return;
+      }
+
+      const reg =
+        (await navigator.serviceWorker.getRegistration()) ??
+        (await navigator.serviceWorker.register("/sw.js"));
       await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(publicKey),
-      });
+
+      const appServerKey = urlBase64ToUint8Array(publicKey);
+      let sub: PushSubscription;
+      try {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: appServerKey,
+        });
+      } catch (subErr) {
+        // Recover cleanly if a previous subscription used a rotated VAPID key.
+        const existing = await reg.pushManager.getSubscription();
+        if (existing) {
+          await existing.unsubscribe();
+          sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: appServerKey,
+          });
+        } else {
+          throw subErr;
+        }
+      }
+
+      const serialized = sub.toJSON();
+      if (!serialized.endpoint || !serialized.keys?.p256dh || !serialized.keys?.auth) {
+        throw new Error("Browser returned an incomplete push subscription.");
+      }
+
       const token = localStorage.getItem("krikbuzz:token");
       const res = await fetch("/api/push/subscribe", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify(sub.toJSON()),
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(serialized),
       });
-      if (!res.ok) throw new Error(`Subscribe failed (${res.status})`);
+      if (!res.ok) {
+        const errBody = (await res.json().catch(() => null)) as {
+          error?: { message?: string };
+        } | null;
+        throw new Error(errBody?.error?.message ?? `Subscription failed (${res.status}).`);
+      }
+
       setState("on");
       setMessage("Wicket alerts are on. You'll be notified once per wicket.");
     } catch (err) {
       setState("error");
-      setMessage(err instanceof Error ? err.message : "Could not enable wicket alerts");
+      setMessage(err instanceof Error ? err.message : "Could not enable wicket alerts.");
     }
   }
 
@@ -101,7 +156,7 @@ export function WicketAlertsToggle() {
       setMessage("Wicket alerts are off.");
     } catch {
       setState("error");
-      setMessage("Could not disable wicket alerts");
+      setMessage("Could not disable wicket alerts.");
     }
   }
 
@@ -110,7 +165,7 @@ export function WicketAlertsToggle() {
 
   const note: Partial<Record<State, string>> = {
     unsupported: "Wicket alerts aren't supported in this browser.",
-    insecure: "Wicket alerts need HTTPS.",
+    insecure: "Wicket alerts require a secure HTTPS connection.",
     "disabled-server": "Wicket notifications are currently unavailable.",
     denied: "Notifications are blocked for this site in your browser settings.",
   };

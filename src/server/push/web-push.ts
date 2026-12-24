@@ -1,22 +1,56 @@
-import webpush from "web-push";
+import { sendNotification, setVapidDetails } from "web-push";
 import { getDb } from "@/server/db";
 import type { StoredSubscription, WicketNotifierDeps, WicketPushPayload } from "./wicket";
 
 let vapidConfigured: boolean | null = null;
+let cachedPublicKey: string | null = null;
 
-/** True only when all VAPID env vars are present; push is silently disabled otherwise. */
+/** Resets cached VAPID state (used in unit tests). */
+export function resetPushConfigForTests(): void {
+  vapidConfigured = null;
+  cachedPublicKey = null;
+}
+
+/**
+ * Returns the trimmed VAPID public key if Web Push is validly configured on the
+ * server, or `null` otherwise. Uses the same validation as `isPushConfigured()`.
+ */
+export function getVapidPublicKey(): string | null {
+  return isPushConfigured() ? cachedPublicKey : null;
+}
+
+/**
+ * True only when valid VAPID keys are present and accepted by `web-push`.
+ * Trims accidental whitespace/newlines from env vars and catches malformed keys
+ * safely without logging secrets.
+ */
 export function isPushConfigured(): boolean {
   if (vapidConfigured !== null) return vapidConfigured;
-  const pub = process.env.VAPID_PUBLIC_KEY ?? process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  const priv = process.env.VAPID_PRIVATE_KEY;
-  const subject = process.env.VAPID_SUBJECT ?? "mailto:admin@example.com";
+  const pub = (process.env.VAPID_PUBLIC_KEY ?? process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "").trim();
+  const priv = (process.env.VAPID_PRIVATE_KEY ?? "").trim();
+  const rawSubject = (process.env.VAPID_SUBJECT ?? "").trim();
+  const subject =
+    rawSubject && (rawSubject.startsWith("mailto:") || rawSubject.startsWith("https://"))
+      ? rawSubject
+      : "mailto:admin@example.com";
+
   if (!pub || !priv) {
     vapidConfigured = false;
+    cachedPublicKey = null;
     return false;
   }
-  webpush.setVapidDetails(subject, pub, priv);
-  vapidConfigured = true;
-  return true;
+
+  try {
+    setVapidDetails(subject, pub, priv);
+    vapidConfigured = true;
+    cachedPublicKey = pub;
+    return true;
+  } catch {
+    console.error("[push] Invalid VAPID configuration; wicket push notifications disabled.");
+    vapidConfigured = false;
+    cachedPublicKey = null;
+    return false;
+  }
 }
 
 /** Production dependencies: Postgres dedupe + subscription store + web-push sender. */
@@ -43,7 +77,7 @@ export function createPrismaWicketNotifierDeps(): WicketNotifierDeps {
       });
     },
     async send(sub: StoredSubscription, payload: WicketPushPayload) {
-      await webpush.sendNotification(
+      await sendNotification(
         { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
         JSON.stringify(payload),
         { TTL: 120, urgency: "high", topic: payload.tag.slice(0, 32) },
