@@ -227,7 +227,7 @@ export async function answerMatchQuestionWithAi(
       userPrompt: `Match facts JSON:\n${factJson}\n\nUser question:\n${JSON.stringify(question)}`,
       maxOutputTokens: 160,
       temperature: 0.1,
-      timeoutMs: 4_500,
+      timeoutMs: 6_500,
       bucket: "ask",
       maxCallsPerMinute: 30,
       fetchImpl: options?.fetchImpl,

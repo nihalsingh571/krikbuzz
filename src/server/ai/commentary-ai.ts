@@ -49,9 +49,9 @@ export async function generateBallCommentaryWithAi(
     systemInstruction:
       "You are an energetic live T20 cricket TV commentator. Write ONE crisp, vivid commentary sentence (max 150 characters) describing ONLY this delivery using the provided JSON facts. Do NOT invent any speed, distance, shot count, or number absent from the JSON. Plain text only, no quotes or markdown.",
     userPrompt: `Delivery facts:\n${factsPayload}`,
-    maxOutputTokens: 70,
+    maxOutputTokens: 80,
     temperature: 0.6,
-    timeoutMs: 3_500,
+    timeoutMs: 6_000,
     bucket: "commentary",
     maxCallsPerMinute: 12,
     fetchImpl: options?.fetchImpl,

@@ -25,7 +25,7 @@ const BLOCKED_PATTERNS: readonly RegExp[] = [
 
 const aiModerationSchema = z.object({
   allowed: z.boolean(),
-  reason: z.string().max(180).optional(),
+  reason: z.string().max(180).nullable().optional(),
 });
 
 export function moderateTextLocal(text: string): ModerationResult {
@@ -58,9 +58,9 @@ export async function moderateChatMessage(
       systemInstruction:
         "You are a strict live sports fan-chat moderator. Allow enthusiastic cricket banter, cheering, and normal match opinions. Block abuse, harassment, hate speech, threats, profanity, slurs, phishing/scam links, or spam. Return ONLY JSON: {\"allowed\": boolean, \"reason\": string}.",
       userPrompt: `Moderate this fan chat message:\n${JSON.stringify(text)}`,
-      maxOutputTokens: 80,
+      maxOutputTokens: 100,
       temperature: 0,
-      timeoutMs: 3_000,
+      timeoutMs: 6_000,
       bucket: "moderation",
       maxCallsPerMinute: 30,
       fetchImpl: options?.fetchImpl,

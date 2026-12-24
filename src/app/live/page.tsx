@@ -8,7 +8,7 @@ export const metadata = { title: "Live Match Centre — Krikbuzz Live" };
 export default function LivePage() {
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="kb-fade-in-up flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#b7f34a]">Live Match Centre</p>
           <h1 className="mt-1 text-2xl font-bold text-white sm:text-3xl">{DEMO_MATCH_TITLE}</h1>
@@ -16,8 +16,10 @@ export default function LivePage() {
         </div>
         <WicketAlertsToggle />
       </header>
-      <LiveScorecard matchId={DEMO_MATCH_ID} />
-      <InningsSummaryCard matchId={DEMO_MATCH_ID} />
+      <div className="kb-fade-in-up-delay space-y-6">
+        <LiveScorecard matchId={DEMO_MATCH_ID} />
+        <InningsSummaryCard matchId={DEMO_MATCH_ID} />
+      </div>
     </div>
   );
 }

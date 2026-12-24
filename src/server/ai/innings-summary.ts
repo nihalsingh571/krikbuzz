@@ -84,7 +84,7 @@ export async function generateInningsSummaryWithAi(
       userPrompt: `Innings facts JSON:\n${summaryPayload}`,
       maxOutputTokens: 240,
       temperature: 0.3,
-      timeoutMs: 5_000,
+      timeoutMs: 7_500,
       bucket: "summary",
       maxCallsPerMinute: 12,
       fetchImpl: options?.fetchImpl,
