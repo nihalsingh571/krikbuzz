@@ -61,7 +61,7 @@ export default function LeaderboardPage() {
   }, []);
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-4xl space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#b7f34a]">
@@ -69,7 +69,7 @@ export default function LeaderboardPage() {
           </p>
           <h1 className="mt-1 text-2xl font-bold text-white sm:text-3xl">Prediction Leaderboard</h1>
           <p className="mt-1 text-sm text-[#93a1b5]">
-            Server-computed strictly from persisted prediction results.
+            Updated automatically after each match.
           </p>
         </div>
         <button
@@ -129,6 +129,16 @@ export default function LeaderboardPage() {
           </div>
         )}
       </section>
+
+      {!loading && !error && rows.length > 0 && rows.length < 5 && (
+        <section className="kb-card p-5 text-xs text-[#93a1b5]">
+          <p className="font-semibold text-white">How scoring works</p>
+          <p className="mt-1 leading-relaxed">
+            Predict the next over&apos;s run range on the Predictions page to climb the standings:
+            10 points for an exact range match, 3 points for an adjacent range, and 0 otherwise.
+          </p>
+        </section>
+      )}
     </div>
   );
 }

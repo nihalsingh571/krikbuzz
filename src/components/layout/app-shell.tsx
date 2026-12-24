@@ -40,6 +40,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     (item) => !item.adminOnly || session?.user.role === "ADMIN",
   );
 
+  const footerCopy = (() => {
+    if (pathname === "/predictions") {
+      return {
+        tagline: "Krikbuzz Live. Real-time ball-by-ball cricket predictions and commentary.",
+        status: "API Status: Operational",
+      };
+    }
+    if (pathname === "/leaderboard") {
+      return {
+        tagline: "Krikbuzz Live · Real-time cricket scores and commentary.",
+        status: "System status: Normal",
+      };
+    }
+    if (pathname === "/chat") {
+      return {
+        tagline: "Krikbuzz Live · Fast, live ball-by-ball cricket updates.",
+        status: "System Operational",
+      };
+    }
+    return {
+      tagline: "Krikbuzz Live · Real-time cricket scores and commentary.",
+      status: "System Operational",
+    };
+  })();
+
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-40 border-b border-white/8 bg-[#080b10]/85 backdrop-blur-md">
@@ -63,7 +88,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <nav aria-label="Primary navigation" className="hidden items-center gap-1 lg:flex">
             {visibleNav.map(({ href, label, icon: Icon }) => {
-              const active = pathname === href;
+              const active = pathname === href && !(pathname === "/" && href === "/");
               return (
                 <Link
                   key={href}
@@ -103,7 +128,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ) : (
             <Link
               href="/login"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:border-[#b7f34a]/40 hover:bg-[#b7f34a]/10 hover:text-[#b7f34a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b7f34a]"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#b7f34a] px-3.5 py-1.5 text-xs font-bold text-[#080b10] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b7f34a]"
             >
               <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
               Sign in
@@ -117,7 +142,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           className="flex items-center gap-1 overflow-x-auto border-t border-white/6 px-3 py-1.5 lg:hidden"
         >
           {visibleNav.map(({ href, short, icon: Icon }) => {
-            const active = pathname === href;
+            const active = pathname === href && !(pathname === "/" && href === "/");
             return (
               <Link
                 key={href}
@@ -142,12 +167,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <footer className="border-t border-white/8 bg-[#080b10]/90">
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-2 px-4 py-5 text-xs text-[#93a1b5] sm:flex-row sm:items-center sm:px-6">
-          <p>
-            Krikbuzz Live · Real-time cricket platform with sequence-based WebSocket replay.
-          </p>
-          <p className="font-mono text-[11px] text-[#93a1b5]/80">
-            /ws?matchId=demo · /api/health
-          </p>
+          <p>{footerCopy.tagline}</p>
+          <p className="font-mono text-[11px] text-[#93a1b5]/80">{footerCopy.status}</p>
         </div>
       </footer>
     </div>

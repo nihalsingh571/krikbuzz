@@ -111,7 +111,7 @@ export function WicketAlertsToggle() {
   const note: Partial<Record<State, string>> = {
     unsupported: "Wicket alerts aren't supported in this browser.",
     insecure: "Wicket alerts need HTTPS.",
-    "disabled-server": "Wicket alerts are not configured on this deployment.",
+    "disabled-server": "Wicket notifications are currently unavailable.",
     denied: "Notifications are blocked for this site in your browser settings.",
   };
 

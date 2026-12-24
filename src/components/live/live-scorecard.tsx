@@ -98,7 +98,7 @@ export function LiveScorecard({ matchId }: { matchId: string }) {
     <section aria-label="Live scorecard" className="kb-card p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-white">
-          Scorecard · Innings {snap.innings} · Cycle {snap.cycleId}
+          Scorecard · Innings {snap.innings}
         </h2>
         {connectionBadge}
       </div>
@@ -137,7 +137,7 @@ export function LiveScorecard({ matchId }: { matchId: string }) {
             <dd className="font-mono font-semibold text-[#35c9e8]">{crr.toFixed(2)}</dd>
           </div>
           <div>
-            <dt className="text-[11px] uppercase tracking-wider text-[#93a1b5]">Seq</dt>
+            <dt className="text-[11px] uppercase tracking-wider text-[#93a1b5]">Proj</dt>
             <dd className="font-mono font-semibold text-white">{snap.seq}</dd>
           </div>
         </dl>

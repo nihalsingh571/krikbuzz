@@ -49,21 +49,21 @@ export default function ChatPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#35c9e8]">
-            Fan Zone
-          </p>
-          <h1 className="mt-1 text-2xl font-bold text-white sm:text-3xl">Live Match Chat</h1>
-          <p className="mt-1 text-sm text-[#93a1b5]">
-            Realtime match-room chat · max 5 messages / 10s · automated moderation active.
-          </p>
+      <header>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#35c9e8]">
+          Fan Zone
+        </p>
+        <div className="mt-1 flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-bold text-white sm:text-3xl">Live Match Chat</h1>
+          <StatusBadge
+            tone={stream.connection === "live" ? "lime" : "muted"}
+            label={stream.connection === "live" ? "Stream Live" : stream.connection}
+            pulse={stream.connection === "live"}
+          />
         </div>
-        <StatusBadge
-          tone={stream.connection === "live" ? "lime" : "muted"}
-          label={stream.connection === "live" ? "Stream Live" : stream.connection}
-          pulse={stream.connection === "live"}
-        />
+        <p className="mt-1 text-sm text-[#93a1b5]">
+          Chat live with other fans. Max 5 messages every 10 seconds.
+        </p>
       </header>
 
       <section className="kb-card flex flex-col p-5 sm:p-6">

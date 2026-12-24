@@ -6,7 +6,7 @@ import { DEMO_MATCH_ID, DEMO_MATCH_TITLE, DEMO_TEAMS, DEMO_VENUE } from "@/serve
 const FEATURES = [
   {
     title: "Native WebSocket Replay",
-    desc: "Subscribe-and-buffer handshake eliminates the replay/live race condition with monotonic seq deduplication.",
+    desc: "Seamlessly catch up on past balls without missing live action or seeing duplicate updates.",
     href: "/live",
     icon: Radio,
     accent: "text-[#b7f34a]",
@@ -20,7 +20,7 @@ const FEATURES = [
   },
   {
     title: "Live Leaderboard",
-    desc: "Server-computed rankings from persisted prediction results with per-cycle isolation.",
+    desc: "Track your score in real time against other fans as each over settles.",
     href: "/leaderboard",
     icon: Trophy,
     accent: "text-[#b7f34a]",
@@ -63,9 +63,8 @@ export default function HomePage() {
             </h1>
 
             <p className="max-w-xl text-sm leading-relaxed text-[#93a1b5] sm:text-base">
-              Ball-by-ball broadcast delivery over native WebSockets with durable Postgres
-              sequencing, interactive over predictions, moderated fan chat, and database-grounded
-              AI analysis.
+              Ultra-fast ball-by-ball updates, live over predictions, fan chat, and instant match
+              insights powered by real-time data.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -139,7 +138,7 @@ export default function HomePage() {
               <p className="text-xs leading-relaxed text-[#93a1b5]">{desc}</p>
             </div>
             <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[#b7f34a]">
-              Explore <ArrowRight className="h-3 w-3" aria-hidden="true" />
+              View replay tech <ArrowRight className="h-3 w-3" aria-hidden="true" />
             </span>
           </Link>
         ))}

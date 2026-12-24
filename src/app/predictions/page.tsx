@@ -79,10 +79,10 @@ export default function PredictionsPage() {
             Over Predictions
           </p>
           <h1 className="mt-1 text-2xl font-bold text-white sm:text-3xl">
-            Predict the next over&apos;s run bucket
+            Predict runs in the next over
           </h1>
           <p className="mt-1 text-sm text-[#93a1b5]">
-            10 pts exact · 3 pts adjacent bucket · 0 otherwise. One pick per over per cycle.
+            10 pts exact, 3 pts for adjacent range. One prediction per over.
           </p>
         </div>
         <StatusBadge
@@ -94,7 +94,7 @@ export default function PredictionsPage() {
       <section className="kb-card p-6 space-y-5">
         <div className="grid gap-3 sm:grid-cols-3">
           {BUCKETS.map((b) => {
-            const active = selected === b.value;
+            const active = Boolean(session) && selected === b.value;
             return (
               <button
                 key={b.value}
