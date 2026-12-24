@@ -14,6 +14,7 @@ import {
 import { useOnlineStatus } from "@/lib/offline/use-online-status";
 import { calculateRunRate, formatOvers } from "@/server/cricket/scorecard";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { MatchInsights } from "./match-insights";
 
 /**
  * Live scorecard with offline fallback (B2).
@@ -95,6 +96,7 @@ export function LiveScorecard({ matchId }: { matchId: string }) {
   const crr = calculateRunRate(snap.runs, snap.legalBalls);
 
   return (
+    <div className="space-y-6">
     <section aria-label="Live scorecard" className="kb-card p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-white">
@@ -261,5 +263,7 @@ export function LiveScorecard({ matchId }: { matchId: string }) {
         </div>
       )}
     </section>
+    <MatchInsights balls={stream.balls} />
+    </div>
   );
 }
