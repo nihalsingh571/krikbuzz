@@ -26,7 +26,7 @@ flowchart LR
 | Cricket Engine & Simulator | `src/server/cricket/{rng,teams,commentary,engine,scorecard,simulator,prisma-simulator-store}.ts` | Pure deterministic T20 delivery generator, `SELECT ... FOR UPDATE` row-locked commits, automatic over prediction scoring. |
 | Auth & RBAC | `src/server/auth/{password,jwt,guard}.ts`, `src/lib/validation/auth.ts` | `bcryptjs` hashing, HS256 JWT (`jose`), strict server-side `requireAuth` / `requireAdmin`. |
 | Interactive & AI | `src/server/predictions/service.ts`, `src/server/chat/rate-limit.ts`, `src/server/ai/{moderation,facts,ask,innings-summary}.ts` | Over-window locks, `10/3/0` scoring, 5/10s rate limiter, local moderation fallback, database-grounded Ask + 3-highlight summary. |
-| Client & PWA | `src/lib/realtime/{client,use-match-stream}.ts`, `src/lib/offline/scorecard-cache.ts`, `public/sw.js`, `src/app/manifest.ts` | Reconnecting WS client with `localStorage` `lastSeq`, offline scorecard cache with stale labelling, Web Push, Web Speech voice input. |
+| Client & PWA | `src/lib/realtime/{client,use-match-stream}.ts`, `src/lib/cricket/insights.ts`, `src/components/home/*`, `src/lib/offline/scorecard-cache.ts`, `public/sw.js`, `src/app/manifest.ts` | Reconnecting WS client with windowed hydration & monotonic `lastSeq`, live Match Insights heuristics, 3D stadium homepage, offline scorecard cache with stale labelling, Web Push, Web Speech voice input. |
 
 ## 3. Database Model
 
@@ -82,20 +82,20 @@ Why this order prevents both **gaps** and **duplicates**:
 
 Vercel Functions have no permanent Node.js process and Hobby caps WebSocket invocations at **300 seconds**.
 
-1. **Active-socket ticker (`runtime.ts`):** When >=1 WebSocket connects for a match on an instance, that instance runs a 2.5 s ticker; when the last socket closes, the timer and Redis subscription stop immediately.
-2. **Redis lease (`SET krikbuzz:sim:demo:lease <instanceId> NX PX 4000`):** Prevents multiple instances from needlessly hitting Postgres at the same time.
+1. **Active-socket ticker (`runtime.ts`):** When >=1 WebSocket connects for a match on an instance, that instance runs an immediate check plus a 2.5 s non-overlapping ticker; when the last socket closes, the timer and Redis subscription stop immediately.
+2. **Atomic Redis lease (`pubsub.ts`):** Uses an atomic Lua acquire-or-renew script (`krikbuzz:sim:demo:lease`, 4 s TTL) so the current holder can renew across consecutive 2.5 s ticks without self-blocking while preventing other instances from racing. On transient Redis errors, it fails open to the Postgres row lock so live scoring never halts.
 3. **Database row lock (`SELECT ... FOR UPDATE` on `simulator_state`):** Even if Redis fails or a lease expires mid-flight, Postgres serializes concurrent `advanceMatchOnce()` transactions, re-checks `nextBallAt <= now()`, inserts `seq = lastSeq + 1`, scores any completed over's predictions, and updates `nextBallAt`.
-4. **Post-commit publish:** Events are published to Redis **only after** the Postgres transaction commits.
+4. **Post-commit publish + local echo:** Events are published to Redis **only after** the Postgres transaction commits, and also fanned out locally via `publishAndTrack()` (deduplicated by `seq` if echoed via Redis) for minimal latency.
 5. **Idle-gap clamp:** After long inactivity, `nextBallAt` resets to `now + intervalMs` instead of generating a backfill burst.
 
 ## 6. AI Grounding & Fallbacks (Google Gemini `gemini-3.1-flash-lite`)
 
 All Gemini calls go through `src/server/ai/gemini.ts` strictly on the server (`x-goog-api-key` header, `AbortSignal.timeout`, per-bucket rate limits, and a 60s circuit breaker on HTTP `429` / 30s on `503`).
 
-- **Per-ball commentary (`M6a`):** Deliveries commit and fan out immediately with a deterministic commentary line (`commentary.ts`) — zero LLM latency on the hot path. Post-commit (`runtime.ts`), `generateBallCommentaryWithAi()` asynchronously generates a contextual Gemini line validated by `verifyNumericGrounding()`, persists it to Postgres, and broadcasts a `{ type: "commentary", seq, commentary, source: "ai" }` update over `/ws`.
-- **Chat moderation (`M5`):** `moderateChatMessage()` (`moderation.ts`) runs the 0 ms local regex filter first, then Gemini JSON moderation (3 s timeout) for subtle abuse/harassment/spam (`HTTP 422`), falling back cleanly to the local filter on timeout/quota/error.
-- **Ask the Match (`M6b`):** `facts.ts` computes exact stats from persisted `Ball` rows. `answerMatchQuestionWithAi()` (`ask.ts`) sends ONLY those JSON facts to Gemini and validates every numeric token in the response with `verifyNumericGrounding()`. Any invented number, timeout, or error falls back to the deterministic grounded answer (`source: "ai-fallback"`).
-- **Innings summary (`G2`):** `generateInningsSummaryWithAi()` (`innings-summary.ts`) produces exactly 3 grounded highlights (batting, bowling, match tempo) validated by Zod tuple + `verifyNumericGrounding()`, cached in `MatchSummary`, triggered automatically at innings completion, and displayed on `/live` (`InningsSummaryCard`).
+- **Per-ball commentary (`M6a`):** Deliveries commit and fan out immediately with a deterministic commentary line (`commentary.ts`) — zero LLM latency on the hot path. Post-commit (`runtime.ts`), `generateBallCommentaryWithAi()` asynchronously generates a contextual Gemini line (6 s timeout) validated by `verifyNumericGrounding()`, persists it to Postgres, and broadcasts a `{ type: "commentary", seq, commentary, source: "ai" }` update over `/ws`.
+- **Chat moderation (`M5`):** `moderateChatMessage()` (`moderation.ts`) runs the 0 ms local regex filter first, then Gemini JSON moderation (6 s timeout) for subtle abuse/harassment/spam (`HTTP 422`), falling back cleanly to the local filter on timeout/quota/error.
+- **Ask the Match (`M6b`):** `facts.ts` computes exact stats from persisted `Ball` rows. `answerMatchQuestionWithAi()` (`ask.ts`, 6.5 s timeout) sends ONLY those JSON facts to Gemini and validates every numeric token in the response with `verifyNumericGrounding()`. Any invented number, timeout, or error falls back to the deterministic grounded answer (`source: "ai-fallback"`).
+- **Innings summary (`G2`):** `generateInningsSummaryWithAi()` (`innings-summary.ts`, 7.5 s timeout) produces exactly 3 grounded highlights (batting, bowling, match tempo) validated by Zod tuple + `verifyNumericGrounding()`, cached in `MatchSummary`, triggered automatically at innings completion, and displayed on `/live` (`InningsSummaryCard`).
 
 ## 7. Failure Scenarios & Trade-offs
 
