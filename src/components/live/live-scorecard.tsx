@@ -94,6 +94,12 @@ export function LiveScorecard({ matchId }: { matchId: string }) {
 
   const overs = formatOvers(snap.legalBalls);
   const crr = calculateRunRate(snap.runs, snap.legalBalls);
+  const projectedScore =
+    snap.legalBalls === 0
+      ? null
+      : snap.wickets >= 10 || snap.legalBalls >= 120
+        ? snap.runs
+        : Math.max(snap.runs, Math.round(crr * 20));
 
   return (
     <div className="space-y-6">
@@ -140,7 +146,9 @@ export function LiveScorecard({ matchId }: { matchId: string }) {
           </div>
           <div>
             <dt className="text-[11px] uppercase tracking-wider text-[#93a1b5]">Proj</dt>
-            <dd className="font-mono font-semibold text-white">{snap.seq}</dd>
+            <dd className="font-mono font-semibold text-white">
+              {projectedScore !== null ? projectedScore : "—"}
+            </dd>
           </div>
         </dl>
       </div>

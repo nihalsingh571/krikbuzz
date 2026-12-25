@@ -64,11 +64,11 @@ sequenceDiagram
 
   C->>S: WSS /ws?matchId=demo&since=42
   S->>H: 1. Subscribe FIRST (mode = buffering)
-  S->>C: hello { matchId, since: 42 }
+  S->>C: hello (matchId demo, since 42)
   S->>DB: 2. SELECT balls WHERE seq > 42 ORDER BY seq ASC
   H-->>S: Live ball 45 arrives -> buffered
   DB-->>S: History [43, 44, 45]
-  S->>C: 3. Send 43, 44, 45; replay-complete { lastSeq: 45 }
+  S->>C: 3. Send 43, 44, 45 + replay-complete (lastSeq 45)
   S->>S: 4. Flush buffer dropping seq <= 45 (mode = live)
   H-->>S: Live ball 46 -> emitted directly
 ```
