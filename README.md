@@ -4,7 +4,7 @@
 
 - **Live Production App (Incognito-Ready):** [https://krikbuzz-ecru.vercel.app/](https://krikbuzz-ecru.vercel.app/)
 - **Repository:** [https://github.com/nihalsingh571/krikbuzz](https://github.com/nihalsingh571/krikbuzz)
-- **Documentation:** [ARCHITECTURE.md](./ARCHITECTURE.md) · [WALKTHROUGH.md](./WALKTHROUGH.md) · [BRIEF.md](./BRIEF.md) · [SUBMISSION_CHECKLIST.md](./SUBMISSION_CHECKLIST.md)
+- **Documentation:** [ARCHITECTURE.md](./ARCHITECTURE.md) · [SUBMISSION_CHECKLIST.md](./SUBMISSION_CHECKLIST.md)
 
 ---
 
@@ -24,6 +24,16 @@ Live scoreboard, recent deliveries, ball-by-ball commentary, over summaries, and
 Real-time heuristic win probability, next-over projections (projected runs, boundary chance, wicket risk), and runs-per-over bar chart with wicket indicators computed directly from the live stream.
 
 ![Krikbuzz Live Match Insights](./docs/screenshots/match-insights.png)
+
+### Live Ball-by-Ball Commentary & Over Summaries
+Real-time scorecard with live overs, run rate, projected T20 total, recent deliveries strip, ball-by-ball commentary feed, and per-over summaries.
+
+![Krikbuzz Live Ball-by-Ball Commentary](./docs/screenshots/live-commentary.jpg)
+
+### Ask the Match AI (Text & Voice)
+Database-grounded match Q&A powered by Gemini (`gemini-3.1-flash-lite`) with numeric hallucination guards, deterministic fallbacks, and browser voice input/readout.
+
+![Krikbuzz Live Ask the Match AI](./docs/screenshots/ask-the-match.jpg)
 
 ---
 
