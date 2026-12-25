@@ -15,6 +15,7 @@ import {
   Tv,
 } from "lucide-react";
 import { clearSession, loadSession, onAuthChange, type ClientSession } from "@/lib/auth/client";
+import { StadiumBackground } from "@/components/home/stadium-background";
 
 const NAV_ITEMS = [
   { href: "/", label: "Match Centre", short: "Home", icon: Tv, adminOnly: false },
@@ -66,7 +67,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   })();
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <>
+      <StadiumBackground />
+      <div className="relative z-10 flex min-h-screen flex-col">
       <header className="sticky top-0 z-40 border-b border-white/8 bg-[#080b10]/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link
@@ -171,6 +174,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <p className="font-mono text-[11px] text-[#93a1b5]/80">{footerCopy.status}</p>
         </div>
       </footer>
-    </div>
+      </div>
+    </>
   );
 }

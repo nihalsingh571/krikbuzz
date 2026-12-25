@@ -2,6 +2,9 @@
 
 import { useEffect, useRef } from "react";
 
+/** Single adjustable speed multiplier for floodlights, perspective grid, and depth motes. */
+export const STADIUM_SPEED_MULTIPLIER = 2.5;
+
 interface LightBeam {
   anchorX: number; // 0..1 viewport width
   anchorY: number; // 0..1 viewport height
@@ -87,7 +90,11 @@ function createMotes(count: number): DepthMote[] {
  * - Strictly `pointer-events-none` and `aria-hidden` so it never blocks interaction
  * - Renders a single static frame when `prefers-reduced-motion: reduce` is active
  */
-export function StadiumBackground() {
+export function StadiumBackground({
+  speedMultiplier = STADIUM_SPEED_MULTIPLIER,
+}: {
+  speedMultiplier?: number;
+} = {}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -243,8 +250,9 @@ export function StadiumBackground() {
     const tick = (now: number) => {
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
-      elapsed += dt;
-      drawFrame(elapsed, dt);
+      const scaledDt = dt * speedMultiplier;
+      elapsed += scaledDt;
+      drawFrame(elapsed, scaledDt);
       if (!reducedMotion && !document.hidden) {
         rafId = window.requestAnimationFrame(tick);
       }
@@ -291,7 +299,7 @@ export function StadiumBackground() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       motionQuery.removeEventListener("change", onMotionChange);
     };
-  }, []);
+  }, [speedMultiplier]);
 
   return (
     <div
