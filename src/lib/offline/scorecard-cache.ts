@@ -1,9 +1,22 @@
 import type { BallEvent } from "@/lib/realtime/protocol";
+import { formatOvers } from "@/server/cricket/scorecard";
 
 /** Minimal storage surface (window.localStorage in the browser, a Map in tests). */
 export interface KeyValueStore {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+}
+
+export interface LiveBatterLine {
+  runs: number;
+  balls: number;
+}
+
+export interface LiveBowlerLine {
+  overs: string;
+  legalBalls: number;
+  runsConceded: number;
+  wickets: number;
 }
 
 export interface ScorecardSnapshot {
@@ -17,6 +30,9 @@ export interface ScorecardSnapshot {
   batter: string;
   nonStriker: string;
   bowler: string;
+  strikerStats?: LiveBatterLine;
+  nonStrikerStats?: LiveBatterLine;
+  bowlerStats?: LiveBowlerLine;
   lastCommentary: string;
   /** Recent deliveries (newest last) for the offline "this over" strip. */
   recent: { seq: number; label: string }[];
@@ -43,6 +59,36 @@ export function snapshotFromBalls(balls: BallEvent[], now: Date = new Date()): S
   if (balls.length === 0) return null;
   const latest = balls[balls.length - 1];
   const d = latest.delivery;
+
+  const strikerStats: LiveBatterLine = { runs: 0, balls: 0 };
+  const nonStrikerStats: LiveBatterLine = { runs: 0, balls: 0 };
+  let bowlerLegalBalls = 0;
+  let bowlerRunsConceded = 0;
+  let bowlerWickets = 0;
+
+  for (const b of balls) {
+    if (b.cycleId !== latest.cycleId || b.delivery.innings !== d.innings) continue;
+    const bd = b.delivery;
+
+    if (bd.batter === d.batter) {
+      strikerStats.runs += bd.runsBat;
+      if (bd.isLegal) strikerStats.balls += 1;
+    } else if (bd.batter === d.nonStriker) {
+      nonStrikerStats.runs += bd.runsBat;
+      if (bd.isLegal) nonStrikerStats.balls += 1;
+    }
+
+    if (bd.bowler === d.bowler) {
+      if (bd.isLegal) bowlerLegalBalls += 1;
+      if (bd.extraType !== "bye" && bd.extraType !== "legbye") {
+        bowlerRunsConceded += bd.runsBat + bd.runsExtra;
+      }
+      if (bd.isWicket && bd.wicketKind !== "runout") {
+        bowlerWickets += 1;
+      }
+    }
+  }
+
   return {
     matchId: latest.matchId,
     seq: latest.seq,
@@ -54,6 +100,14 @@ export function snapshotFromBalls(balls: BallEvent[], now: Date = new Date()): S
     batter: d.batter,
     nonStriker: d.nonStriker,
     bowler: d.bowler,
+    strikerStats,
+    nonStrikerStats,
+    bowlerStats: {
+      overs: formatOvers(bowlerLegalBalls),
+      legalBalls: bowlerLegalBalls,
+      runsConceded: bowlerRunsConceded,
+      wickets: bowlerWickets,
+    },
     lastCommentary: d.commentary,
     recent: balls.slice(-12).map((b) => ({ seq: b.seq, label: ballLabel(b) })),
     persistedAt: latest.persistedAt,

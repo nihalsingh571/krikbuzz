@@ -154,17 +154,57 @@ export function LiveScorecard({ matchId }: { matchId: string }) {
       </div>
 
       <dl className="mt-4 grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
-        <div className="rounded-lg border border-white/8 bg-white/[0.03] px-3 py-2">
-          <dt className="text-[#93a1b5]">Striker</dt>
-          <dd className="font-semibold text-white">{snap.batter}</dd>
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-white/8 bg-white/[0.03] px-3 py-2">
+          <div>
+            <dt className="text-[#93a1b5]">Striker</dt>
+            <dd className="font-semibold text-white">{snap.batter}</dd>
+          </div>
+          {snap.strikerStats && (
+            <dd
+              className="font-mono text-sm font-bold text-[#b7f34a]"
+              aria-label={`${snap.batter}: ${snap.strikerStats.runs} runs off ${snap.strikerStats.balls} balls`}
+            >
+              {snap.strikerStats.runs}
+              <span className="ml-1 text-xs font-normal text-[#93a1b5]">
+                ({snap.strikerStats.balls})
+              </span>
+            </dd>
+          )}
         </div>
-        <div className="rounded-lg border border-white/8 bg-white/[0.03] px-3 py-2">
-          <dt className="text-[#93a1b5]">Non-striker</dt>
-          <dd className="font-semibold text-white">{snap.nonStriker}</dd>
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-white/8 bg-white/[0.03] px-3 py-2">
+          <div>
+            <dt className="text-[#93a1b5]">Non-striker</dt>
+            <dd className="font-semibold text-white">{snap.nonStriker}</dd>
+          </div>
+          {snap.nonStrikerStats && (
+            <dd
+              className="font-mono text-sm font-bold text-white"
+              aria-label={`${snap.nonStriker}: ${snap.nonStrikerStats.runs} runs off ${snap.nonStrikerStats.balls} balls`}
+            >
+              {snap.nonStrikerStats.runs}
+              <span className="ml-1 text-xs font-normal text-[#93a1b5]">
+                ({snap.nonStrikerStats.balls})
+              </span>
+            </dd>
+          )}
         </div>
-        <div className="rounded-lg border border-white/8 bg-white/[0.03] px-3 py-2">
-          <dt className="text-[#93a1b5]">Bowler</dt>
-          <dd className="font-semibold text-white">{snap.bowler}</dd>
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-white/8 bg-white/[0.03] px-3 py-2">
+          <div>
+            <dt className="text-[#93a1b5]">Bowler</dt>
+            <dd className="font-semibold text-white">{snap.bowler}</dd>
+          </div>
+          {snap.bowlerStats && (
+            <dd
+              className="text-right font-mono text-xs text-[#93a1b5]"
+              aria-label={`${snap.bowler}: ${snap.bowlerStats.overs} overs, ${snap.bowlerStats.runsConceded} runs, ${snap.bowlerStats.wickets} wickets`}
+            >
+              <span className="font-semibold text-[#35c9e8]">{snap.bowlerStats.overs}</span> ov
+              <span className="mx-1 text-white/25">·</span>
+              <span className="font-semibold text-white">{snap.bowlerStats.runsConceded}</span>
+              <span className="text-[#93a1b5]">-</span>
+              <span className="font-semibold text-[#ff5c6c]">{snap.bowlerStats.wickets}</span>
+            </dd>
+          )}
         </div>
       </dl>
 

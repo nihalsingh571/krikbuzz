@@ -154,6 +154,40 @@ describe("B2 offline PWA scorecard cache", () => {
     expect(classifyFreshness({ connectionLive: true, online: false, persistedAt: freshIso, now })).toBe("offline");
     expect(ballLabel(makeBall({ isWicket: true }))).toBe("W");
   });
+
+  it("computes current-innings striker, non-striker, and bowler figures accurately", () => {
+    const priorInnings: BallEvent = {
+      ...makeBall({ seq: 1, cycleId: 1 }),
+      delivery: { ...makeBall().delivery, innings: 1, batter: "A. Sharma", bowler: "B. Kumar", runsBat: 6 },
+    };
+    const b1: BallEvent = {
+      ...makeBall({ seq: 2, cycleId: 1 }),
+      delivery: { ...makeBall().delivery, innings: 2, batter: "A. Sharma", nonStriker: "R. Iyer", bowler: "B. Kumar", runsBat: 4, runsExtra: 0, extraType: null, isLegal: true, isWicket: false, wicketKind: null },
+    };
+    const b2Wide: BallEvent = {
+      ...makeBall({ seq: 3, cycleId: 1 }),
+      delivery: { ...makeBall().delivery, innings: 2, batter: "A. Sharma", nonStriker: "R. Iyer", bowler: "B. Kumar", runsBat: 0, runsExtra: 1, extraType: "wide", isLegal: false, isWicket: false, wicketKind: null },
+    };
+    const b3Bye: BallEvent = {
+      ...makeBall({ seq: 4, cycleId: 1 }),
+      delivery: { ...makeBall().delivery, innings: 2, batter: "R. Iyer", nonStriker: "A. Sharma", bowler: "B. Kumar", runsBat: 0, runsExtra: 2, extraType: "bye", isLegal: true, isWicket: false, wicketKind: null },
+    };
+    const b4Runout: BallEvent = {
+      ...makeBall({ seq: 5, cycleId: 1 }),
+      delivery: { ...makeBall().delivery, innings: 2, batter: "R. Iyer", nonStriker: "A. Sharma", bowler: "B. Kumar", runsBat: 1, runsExtra: 0, extraType: null, isLegal: true, isWicket: true, wicketKind: "runout", dismissedBatter: "Other" },
+    };
+    const b5Wicket: BallEvent = {
+      ...makeBall({ seq: 6, cycleId: 1 }),
+      delivery: { ...makeBall().delivery, innings: 2, batter: "A. Sharma", nonStriker: "R. Iyer", bowler: "B. Kumar", runsBat: 0, runsExtra: 0, extraType: null, isLegal: true, isWicket: true, wicketKind: "bowled", dismissedBatter: "A. Sharma" },
+    };
+
+    const snap = snapshotFromBalls([priorInnings, b1, b2Wide, b3Bye, b4Runout, b5Wicket])!;
+    // Innings 1 ball (6 runs) must NOT leak into innings 2 stats
+    expect(snap.strikerStats).toEqual({ runs: 4, balls: 2 });
+    expect(snap.nonStrikerStats).toEqual({ runs: 1, balls: 2 });
+    // Bowler: 4 legal balls (0.4), runs = 4 + 1 (wide) + 1 (runout) = 6 (2 byes excluded), wickets = 1 (runout excluded)
+    expect(snap.bowlerStats).toEqual({ overs: "0.4", legalBalls: 4, runsConceded: 6, wickets: 1 });
+  });
 });
 
 describe("B3 voice Ask the Match helpers", () => {
