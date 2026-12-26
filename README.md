@@ -28,7 +28,7 @@ Real-time heuristic win probability, next-over projections (projected runs, boun
 ### Live Ball-by-Ball Commentary & Over Summaries
 Real-time scorecard with live overs, run rate, projected T20 total, recent deliveries strip, ball-by-ball commentary feed, and per-over summaries.
 
-![Krikbuzz Live Ball-by-Ball Commentary](./docs/screenshots/live-commentary.jpg)
+![Krikbuzz Live Ball-by-Ball Commentary](./docs/screenshots/live-commentary.png)
 
 ### Ask the Match AI (Text & Voice)
 Database-grounded match Q&A powered by Gemini (`gemini-3.1-flash-lite`) with numeric hallucination guards, deterministic fallbacks, and browser voice input/readout.
